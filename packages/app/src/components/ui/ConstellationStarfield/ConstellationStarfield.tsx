@@ -5,8 +5,11 @@ import { collectOutlines, type OutlineState } from './outlineDom';
 import { type PointerBridge, StarfieldScene, type WordBox } from './StarfieldScene';
 
 export type ConstellationStarfieldProps = {
-  /** 0 at the top of the hero, 1 once the hero has scrolled away. */
-  scrollProgress: number;
+  /**
+   * Kept so Hero can keep passing scroll position. Ignored: the word no longer
+   * releases when the page scrolls.
+   */
+  scrollProgress?: number;
 };
 
 const TILT_LIMIT = 0.35;
@@ -61,14 +64,6 @@ function measureWordBox(root: HTMLElement): WordBox | null {
   };
 }
 
-/** Pixels of scrolling over which the word releases onto the page's outlines. */
-const RELEASE_SCROLL_PX = 280;
-
-/** The word is formed on the first screen and releases as the visitor starts to scroll. */
-function morphFromScroll(scrolledPx: number): number {
-  return 1 - Math.min(1, Math.max(0, (scrolledPx - 4) / RELEASE_SCROLL_PX));
-}
-
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -113,20 +108,20 @@ function usePrefersReducedMotion(): boolean {
 }
 
 /**
- * Full-hero starfield. It opens spelling "ConvoLab"; scrolling releases the
- * word's stars to trace the hero's own shapes (the phone, the speech bubbles,
- * the main button) until the button pins a state. Each press pins the other
- * state so the label does what it says even when the page is scrolled.
+ * Full-hero starfield. It stays spelling "ConvoLab" while you scroll; the
+ * star button still pins ambient vs constellation so visitors can release
+ * or reform the word on purpose.
  */
-export function ConstellationStarfield({ scrollProgress }: ConstellationStarfieldProps) {
+export function ConstellationStarfield({
+  scrollProgress: _scrollProgress,
+}: ConstellationStarfieldProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const reduced = usePrefersReducedMotion();
   const [pinned, setPinned] = useState<'ambient' | 'constellation' | null>(null);
 
-  const [heroHeight, setHeroHeight] = useState(0);
-  const scrollMorph = morphFromScroll(scrollProgress * heroHeight);
-  const morphTarget = pinned === 'constellation' ? 1 : pinned === 'ambient' ? 0 : scrollMorph;
+  // Stay spelling ConvoLab while the page scrolls; only the star button releases it.
+  const morphTarget = pinned === 'constellation' ? 1 : pinned === 'ambient' ? 0 : 1;
   const formed = morphTarget >= 0.5;
 
   const morphTargetRef = useRef(morphTarget);
@@ -154,7 +149,6 @@ export function ConstellationStarfield({ scrollProgress }: ConstellationStarfiel
     const wide = window.matchMedia(WIDE_LAYOUT);
     const measure = () => {
       wordBoxRef.current = measureWordBox(root);
-      setHeroHeight(root.offsetHeight);
       const scope = root.parentElement;
       if (scope) {
         outlinesRef.current = {
