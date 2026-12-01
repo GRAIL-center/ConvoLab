@@ -6,36 +6,11 @@ import { type PointerBridge, StarfieldScene, type WordBox } from './StarfieldSce
 
 export type ConstellationStarfieldProps = {
   /**
-   * Kept so Hero can keep passing scroll position. Ignored: the word no longer
-   * releases when the page scrolls.
+   * Kept so Hero can keep passing scroll position. Ignored: the word stays
+   * formed and does not release or tilt.
    */
   scrollProgress?: number;
 };
-
-const TILT_LIMIT = 0.35;
-const TILT_PER_PIXEL = 0.004;
-/** Matches Tailwind's `lg`, where the hero switches to its two-column layout. */
-const WIDE_LAYOUT = '(min-width: 1024px)';
-const TOGGLE_GAP = 14;
-const TOGGLE_SIZE = 36;
-
-type TogglePosition = { left: number; top: number };
-
-/**
- * In the two-column layout the hero is taller than most laptop screens, so a
- * corner toggle falls below the fold. There it sits beside the primary button.
- */
-function measureTogglePosition(root: HTMLElement): TogglePosition | null {
-  const column = root.parentElement?.querySelector('h1')?.parentElement;
-  const cta = column?.querySelector('button');
-  if (!cta) return null;
-  const rootRect = root.getBoundingClientRect();
-  const ctaRect = cta.getBoundingClientRect();
-  return {
-    left: Math.round(ctaRect.right - rootRect.left + TOGGLE_GAP),
-    top: Math.round(ctaRect.top - rootRect.top + (ctaRect.height - TOGGLE_SIZE) / 2),
-  };
-}
 
 /** The fixed nav overlaps the top of the hero by this much. */
 const NAV_HEIGHT = 73;
@@ -70,15 +45,6 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-function isInteractiveTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return Boolean(target.closest('a, button, input, textarea, select, label, [role="button"]'));
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
 type BoundaryState = { failed: boolean };
 
 class StarfieldErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
@@ -107,25 +73,16 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/**
- * Full-hero starfield. It stays spelling "ConvoLab" while you scroll; the
- * star button still pins ambient vs constellation so visitors can release
- * or reform the word on purpose.
- */
+/** Full-hero starfield that stays spelling "ConvoLab" — no release toggle, no tilt. */
 export function ConstellationStarfield({
   scrollProgress: _scrollProgress,
 }: ConstellationStarfieldProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const reduced = usePrefersReducedMotion();
-  const [pinned, setPinned] = useState<'ambient' | 'constellation' | null>(null);
 
-  // Stay spelling ConvoLab while the page scrolls; only the star button releases it.
-  const morphTarget = pinned === 'constellation' ? 1 : pinned === 'ambient' ? 0 : 1;
-  const formed = morphTarget >= 0.5;
-
-  const morphTargetRef = useRef(morphTarget);
-  morphTargetRef.current = morphTarget;
+  const morphTargetRef = useRef(1);
+  morphTargetRef.current = 1;
   const reducedMotionRef = useRef(reduced);
   reducedMotionRef.current = reduced;
   const pointerRef = useRef<PointerBridge>({
@@ -140,13 +97,11 @@ export function ConstellationStarfield({
   });
   const wordBoxRef = useRef<WordBox | null>(null);
   const outlinesRef = useRef<OutlineState | null>(null);
-  const [togglePosition, setTogglePosition] = useState<TogglePosition | null>(null);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const column = root.parentElement?.querySelector('h1')?.parentElement;
-    const wide = window.matchMedia(WIDE_LAYOUT);
     const measure = () => {
       wordBoxRef.current = measureWordBox(root);
       const scope = root.parentElement;
@@ -156,12 +111,7 @@ export function ConstellationStarfield({
           version: (outlinesRef.current?.version ?? 0) + 1,
         };
       }
-      const next = wide.matches ? measureTogglePosition(root) : null;
-      setTogglePosition((current) =>
-        current?.left === next?.left && current?.top === next?.top ? current : next
-      );
     };
-    wide.addEventListener('change', measure);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(root);
@@ -170,69 +120,13 @@ export function ConstellationStarfield({
     document.fonts?.ready.then(measure);
     return () => {
       observer.disconnect();
-      wide.removeEventListener('change', measure);
       column?.removeEventListener('transitionend', measure);
     };
   }, []);
 
-  useEffect(() => {
-    const pointer = pointerRef.current;
-
-    const overHero = (event: PointerEvent) => {
-      const root = rootRef.current;
-      if (!root) return false;
-      const rect = root.getBoundingClientRect();
-      return (
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom
-      );
-    };
-
-    const onMove = (event: PointerEvent) => {
-      const interactive = isInteractiveTarget(event.target);
-      pointer.clientX = event.clientX;
-      pointer.clientY = event.clientY;
-      pointer.overHero = overHero(event) && !interactive;
-      if (!pointer.dragging || reducedMotionRef.current) return;
-      const dx = event.clientX - pointer.lastX;
-      const dy = event.clientY - pointer.lastY;
-      pointer.lastX = event.clientX;
-      pointer.lastY = event.clientY;
-      pointer.yaw = clamp(pointer.yaw + dx * TILT_PER_PIXEL, -TILT_LIMIT, TILT_LIMIT);
-      pointer.pitch = clamp(pointer.pitch + dy * TILT_PER_PIXEL, -TILT_LIMIT, TILT_LIMIT);
-    };
-
-    const onDown = (event: PointerEvent) => {
-      if (event.button !== 0 || isInteractiveTarget(event.target) || !overHero(event)) return;
-      pointer.dragging = true;
-      pointer.lastX = event.clientX;
-      pointer.lastY = event.clientY;
-    };
-
-    const onUp = () => {
-      pointer.dragging = false;
-    };
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-  }, []);
-
   return (
-    <div ref={rootRef} className="pointer-events-none absolute inset-0">
-      <div
-        className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_80%,transparent)]"
-        aria-hidden="true"
-      >
+    <div ref={rootRef} className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_80%,transparent)]">
         <StarfieldErrorBoundary>
           <StarfieldCanvas
             morphTargetRef={morphTargetRef}
@@ -244,28 +138,6 @@ export function ConstellationStarfield({
           />
         </StarfieldErrorBoundary>
       </div>
-      <button
-        type="button"
-        aria-label={formed ? 'Release stars' : 'Form ConvoLab'}
-        title={formed ? 'Release stars' : 'Form ConvoLab'}
-        onClick={() => setPinned(formed ? 'ambient' : 'constellation')}
-        style={
-          togglePosition
-            ? { left: togglePosition.left, top: togglePosition.top, right: 'auto', bottom: 'auto' }
-            : undefined
-        }
-        className="pointer-events-auto absolute bottom-6 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-black/10 bg-white/70 text-[#2f5a53] backdrop-blur-sm transition hover:border-black/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171614] sm:bottom-7 sm:right-6 dark:border-white/10 dark:bg-white/[0.05] dark:text-[#ceb888] dark:hover:border-white/25 dark:focus-visible:ring-[#eeeae1]"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-          <path
-            d="M12 2.5l2.6 6.2 6.7.6-5.1 4.4 1.5 6.6L12 16.8l-5.7 3.5 1.5-6.6-5.1-4.4 6.7-.6z"
-            fill={formed ? 'currentColor' : 'none'}
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
     </div>
   );
 }
