@@ -25,10 +25,12 @@ gcloud billing budgets list --billing-account=019174-67F03A-7B6DBB
 
 ## Anthropic (Claude coach and other Claude calls)
 
-Set in the Claude Console at platform.claude.com/settings/spend-limits (sidebar: Spending & usage → Spend limits).
+Set in the Claude Console at platform.claude.com/settings/spend-limits (sidebar: Spending & usage → Spend limits). The live app uses the key **ConvoLab-api-key** (ends `...lwAA`), stored in Secret Manager as `ANTHROPIC_API_KEY` in `convolab-490517`.
 
-- **Monthly spend limit:** _to be filled in once set_. This one is a real stop. When it is reached, Claude API requests fail (HTTP 400, "You have reached your specified API usage limits") until the next month or until someone raises the limit. The app will then fall back or show errors for anything that needs Claude.
-- **Email notifications:** on, to Hanna.
+- **Monthly spend limit: $500.** This one is a real stop. When it is reached, Claude API requests fail (HTTP 400, "You have reached your specified API usage limits") until the next month or until someone raises the limit, and anything in the app that needs Claude breaks. It is set high on purpose, as a safety net, so the pilot is never cut off. (It was $30 until 1 Dec 2026, which the pilot could have hit.)
+- **Email notification: at $30**, to Hanna. The console allows one amount.
+- November 2026 cost was $2.80, before the pilot. The pilot is estimated at about $1–2 per full conversation.
+- The ConvoLab key shares the **Default** workspace with one non-ConvoLab research key, so the limit and the email count both. That key had no spend as of Dec 2026. If it starts spending, move ConvoLab to its own workspace and key so its alerts count only ConvoLab.
 
 ## The real brake: practice limits (#138)
 
