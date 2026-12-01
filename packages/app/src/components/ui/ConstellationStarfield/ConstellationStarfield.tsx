@@ -7,10 +7,15 @@ import { type PointerBridge, StarfieldScene, type WordBox } from './StarfieldSce
 export type ConstellationStarfieldProps = {
   /**
    * Kept so Hero can keep passing scroll position. Ignored: the word stays
-   * formed and does not release or tilt.
+   * formed; the cursor can still nudge stars apart locally.
    */
   scrollProgress?: number;
 };
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('a, button, input, textarea, select, label, [role="button"]'));
+}
 
 /** The fixed nav overlaps the top of the hero by this much. */
 const NAV_HEIGHT = 73;
@@ -73,7 +78,10 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** Full-hero starfield that stays spelling "ConvoLab" — no release toggle, no tilt. */
+/**
+ * Full-hero starfield that stays spelling "ConvoLab". No release toggle or
+ * drag-tilt — the cursor softly parts stars near it, then they settle back.
+ */
 export function ConstellationStarfield({
   scrollProgress: _scrollProgress,
 }: ConstellationStarfieldProps) {
@@ -121,6 +129,45 @@ export function ConstellationStarfield({
     return () => {
       observer.disconnect();
       column?.removeEventListener('transitionend', measure);
+    };
+  }, []);
+
+  useEffect(() => {
+    const pointer = pointerRef.current;
+
+    const overHero = (event: PointerEvent) => {
+      const root = rootRef.current;
+      if (!root) return false;
+      const rect = root.getBoundingClientRect();
+      return (
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom
+      );
+    };
+
+    const onMove = (event: PointerEvent) => {
+      pointer.clientX = event.clientX;
+      pointer.clientY = event.clientY;
+      pointer.overHero = overHero(event) && !isInteractiveTarget(event.target);
+      // Keep yaw/pitch at 0 — cursor only parts stars locally, no whole-field tilt.
+      pointer.yaw = 0;
+      pointer.pitch = 0;
+      pointer.dragging = false;
+    };
+
+    const onLeave = () => {
+      pointer.overHero = false;
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerleave', onLeave);
+    window.addEventListener('blur', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('blur', onLeave);
     };
   }, []);
 

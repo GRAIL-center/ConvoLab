@@ -26,7 +26,8 @@ export type PointerBridge = {
   pitch: number;
 };
 
-const PULL_STRENGTH = 0.72;
+/** Soft local breakup under the cursor — strong enough to feel, not a full dissolve. */
+const PULL_STRENGTH = 0.38;
 /** The word fills this share of its band, so it sits as a quiet lead-in to the headline. */
 const WORD_SCALE = 0.58;
 
@@ -101,7 +102,7 @@ export function StarfieldScene({
         const unitsPerPx = viewport.width / size.width;
         live.uWordScale.value = halfWidthPx * unitsPerPx;
         const wordHeightPx = halfWidthPx * halfHeight * 2;
-        live.uRepelRadius.value = clamp(wordHeightPx * 0.6, 24, 60) * unitsPerPx;
+        live.uRepelRadius.value = clamp(wordHeightPx * 0.45, 18, 42) * unitsPerPx;
         live.uWordCenter.value.set(
           (centerX / size.width - 0.5) * viewport.width,
           (0.5 - centerY / size.height) * viewport.height
