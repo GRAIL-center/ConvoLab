@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import Markdown from 'react-markdown';
 import type { AsideMessage } from '../../hooks/useConversationSocket';
+import { SafeMarkdown } from './SafeMarkdown';
 
 interface CoachInsightsPanelProps {
   isOpen: boolean;
@@ -92,7 +92,7 @@ function InsightCard({ message }: { message: AsideMessage }) {
           </svg>
         </div>
         <div className="text-sm text-gray-800 flex-1 [&_p]:mb-1 [&_p:last-child]:mb-0 [&_p]:leading-snug [&_strong]:font-bold [&_strong]:text-teal-900">
-          <Markdown>{message.content}</Markdown>
+          <SafeMarkdown>{message.content}</SafeMarkdown>
         </div>
       </div>
     </div>

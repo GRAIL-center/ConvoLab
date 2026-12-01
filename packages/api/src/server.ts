@@ -37,6 +37,7 @@ import { selectWsProtocol } from './auth/resolveUser.js';
 import { db as prisma } from './db/firestoreHelpers.js';
 import { canonicalRedirectTarget } from './lib/canonicalHost.js';
 import { corsOrigins } from './lib/corsOrigins.js';
+import { SECURITY_HEADERS } from './lib/securityHeaders.js';
 
 import {
   getAIProviderSummary,
@@ -60,6 +61,12 @@ const fastify = Fastify({
   logger: {
     level: isDev ? 'debug' : 'info',
   },
+});
+
+fastify.addHook('onRequest', async (_request, reply) => {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    reply.header(name, value);
+  }
 });
 
 if (process.env.SENTRY_DSN) {
