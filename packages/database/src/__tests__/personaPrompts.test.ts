@@ -120,6 +120,9 @@ describe('persona prompt text files', () => {
       'Factual learning, rapport, friendship, empathy, or repeated narrow concessions should not gradually change'
     );
     expect(text).toContain('The conversation should feel like two real people texting.');
+    expect(text).toContain(
+      'If the other person seems genuinely hurt, frightened, or distressed, rather than simply disagreeing,'
+    );
   });
 
   // Partner gender is a randomised factor, so within each ideology the male
