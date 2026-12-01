@@ -20,6 +20,15 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-01: partners ease off if the participant seems genuinely distressed (not yet live)
+
+- **Why.** Hanna, 1 Dec: no partner prompt said what to do if a participant is genuinely hurt or upset rather than just arguing (found while reviewing the Angry Uncle persona, #272).
+- **What changed** (`packages/database/seed/prompts/{male,female}{Maga,Progressive}.txt`): three lines added after "Do not endorse political violence.": if the other person seems genuinely hurt, frightened, or distressed, rather than simply disagreeing, the partner eases off, softens their tone, stops pressing the argument and responds with ordinary warmth, without changing their views. Identical in all four prompts apart from name and pronouns.
+- **Expected effect.** None in an ordinary disagreement. It only applies when a participant shows real distress, which should be rare.
+- **Sessions affected.** Study sessions created by a revision that includes this change (the partner prompt is stamped at session creation; the API reconciles prompts at startup). Both arms, identical.
+
+---
+
 ## 2026-11-27: new partner openers for all 14 topic openers (not yet live)
 
 - **Why.** The team revised the openers (Hanna, 27 Nov; source: `ConvoLab_partner_openers_10Nov2026.docx`, "Proposed revision" column).
