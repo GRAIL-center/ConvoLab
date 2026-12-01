@@ -46,7 +46,7 @@ describe("qualtricsWebhook auth", () => {
     assert.equal(isAuthorized(req), true);
   });
 
-  it("accepts the header even when a different query secret is also sent", () => {
+  it("accepts the header even if a query secret is also sent", () => {
     const req = fakeReq({
       header: "s3cret-value",
       query: {secret: "wrong"},
