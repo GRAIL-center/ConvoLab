@@ -12,8 +12,6 @@ import { clientAddress, createFixedWindowLimiter } from './fixedWindowLimiter.js
  * address hammering a model-backed route, not an exact quota.
  */
 const limiters = {
-  // High enough that a shared campus NAT reopening study links is not locked out.
-  'study.enter': createFixedWindowLimiter({ max: 120, windowMs: 5 * 60 * 1000 }),
   'feedback.submit': createFixedWindowLimiter({ max: 10, windowMs: 15 * 60 * 1000 }),
   'scenario.elaborate': createFixedWindowLimiter({ max: 8, windowMs: 15 * 60 * 1000 }),
 } as const;

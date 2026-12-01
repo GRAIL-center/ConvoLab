@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { completeSession } from '../../data/index.js';
 import { createMessage } from '../../data/messages.js';
 import { createSession } from '../../data/sessions.js';
-import { assertWithinRateLimit, requestAddress } from '../../lib/ipRateLimit.js';
 import { providersFromEnv, resolveSessionModels } from '../../lib/modelResolution.js';
 import { getPartnerOpener } from '../../lib/partnerOpeners.js';
 import { decideStudySession } from '../../lib/studySessionDecision.js';
@@ -260,7 +259,6 @@ export const studyRouter = router({
   }),
 
   enter: publicProcedure.input(enterInput).mutation(async ({ ctx, input }) => {
-    assertWithinRateLimit('study.enter', requestAddress(ctx.req));
     const condition = parseBinary(input.condition) as StudyCondition;
     const partnerGenderCode = parseBinary(input.partner);
     const partnerGender: PartnerGender = partnerGenderCode === 1 ? 'female' : 'male';

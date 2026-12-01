@@ -1,5 +1,6 @@
+import { createHmac } from 'node:crypto';
 import type { Firestore } from '@google-cloud/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeFirestore } from '../__tests__/fakeFirestore.js';
 import {
   ACCOUNT_DAILY_LIMIT,
@@ -154,11 +155,45 @@ describe('decideGuestStart', () => {
   });
 });
 
+const TEST_SESSION_KEY = 'ab'.repeat(32);
+
+describe('hashIpForDocId', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('uses the server secret and scopes the digest to the UTC bucket', () => {
+    vi.stubEnv('SESSION_KEY', TEST_SESSION_KEY);
+    const ip = '203.0.113.42';
+    const dayKey = '2026-11-10';
+    const expected = createHmac('sha256', Buffer.from(TEST_SESSION_KEY, 'hex'))
+      .update(`convolab-practice-ip-v1\0${dayKey}\0${ip}`)
+      .digest('hex')
+      .slice(0, 32);
+
+    expect(hashIpForDocId(ip, dayKey)).toBe(expected);
+    expect(hashIpForDocId(ip, '2026-11-11')).not.toBe(expected);
+    expect(hashIpForDocId(ip, `${dayKey}T15`)).not.toBe(expected);
+
+    vi.stubEnv('SESSION_KEY', 'cd'.repeat(32));
+    expect(hashIpForDocId(ip, dayKey)).not.toBe(expected);
+  });
+
+  it.each([undefined, 'invalid'])('rejects an unusable SESSION_KEY (%s)', (key) => {
+    vi.stubEnv('SESSION_KEY', key);
+    expect(() => hashIpForDocId('203.0.113.42', '2026-11-10')).toThrow(/SESSION_KEY/);
+  });
+});
+
 describe('reserve*PracticeStart transactions', () => {
   let db: FakeFirestore;
 
   beforeEach(() => {
     db = new FakeFirestore();
+    vi.stubEnv('SESSION_KEY', TEST_SESSION_KEY);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
   it('increments account usage through the 100th start then refuses', async () => {
@@ -201,7 +236,9 @@ describe('reserve*PracticeStart transactions', () => {
     const ip = '203.0.113.9';
 
     for (let i = 0; i < IP_DAILY_NEW_GUEST_STARTS; i++) {
-      expect(await reserveGuestPracticeStart(firestore, ip, now)).toEqual({ kind: 'allow_new' });
+      expect(await reserveGuestPracticeStart(firestore, ip, now)).toMatchObject({
+        kind: 'allow_new',
+      });
     }
     expect(await reserveGuestPracticeStart(firestore, ip, now)).toMatchObject({
       kind: 'refuse',
@@ -214,12 +251,9 @@ describe('reserve*PracticeStart transactions', () => {
     const ip = '203.0.113.42';
     await reserveGuestPracticeStart(asFirestore(db), ip, now);
 
-    const hash = hashIpForDocId(ip);
-    expect(hash).not.toContain(ip);
-
     const ipHourDoc = await db
       .collection('practiceIp')
-      .doc(`${utcHourKey(now)}__${hash}`)
+      .doc(`${utcHourKey(now)}__${hashIpForDocId(ip, utcHourKey(now))}`)
       .get();
     expect(ipHourDoc.data()?.starts).toBe(1);
     expect(ipHourDoc.data()?.ip).toBeUndefined();
@@ -227,7 +261,7 @@ describe('reserve*PracticeStart transactions', () => {
 
     const ipDayDoc = await db
       .collection('practiceIpDay')
-      .doc(`${utcDayKey(now)}__${hash}`)
+      .doc(`${utcDayKey(now)}__${hashIpForDocId(ip, utcDayKey(now))}`)
       .get();
     expect(ipDayDoc.data()?.starts).toBe(1);
     expect(ipDayDoc.data()?.ip).toBeUndefined();
@@ -237,39 +271,58 @@ describe('reserve*PracticeStart transactions', () => {
     const now = new Date('2026-11-10T15:30:00.000Z');
     await db
       .collection('practiceIpDay')
-      .doc(`${utcDayKey(now)}__${hashIpForDocId('203.0.113.1')}`)
+      .doc(`${utcDayKey(now)}__${hashIpForDocId('203.0.113.1', utcDayKey(now))}`)
       .set({ starts: IP_DAILY_NEW_GUEST_STARTS });
 
-    expect(await reserveGuestPracticeStart(asFirestore(db), '203.0.113.2', now)).toEqual({
+    expect(await reserveGuestPracticeStart(asFirestore(db), '203.0.113.2', now)).toMatchObject({
       kind: 'allow_new',
     });
   });
 
-  it('hands a reserved start back on release so a failed start is not burned', async () => {
-    const now = new Date('2026-11-10T15:30:00.000Z');
+  it.each([
+    ['hour', '2026-11-10T15:59:59Z', '2026-11-10T16:00:00Z', 1],
+    ['midnight', '2026-11-10T23:59:59Z', '2026-11-11T00:00:00Z', 0],
+  ])('refunds the original buckets across UTC %s', async (_window, before, after, sameDayStarts) => {
     const firestore = asFirestore(db);
     const ip = '203.0.113.7';
+    const first = await reserveGuestPracticeStart(firestore, ip, new Date(before));
+    const next = await reserveGuestPracticeStart(firestore, ip, new Date(after));
+    if (first.kind !== 'allow_new' || next.kind !== 'allow_new') {
+      throw new Error('Expected two reservations');
+    }
 
-    await reserveGuestPracticeStart(firestore, ip, now);
-    await reserveGuestPracticeStart(firestore, ip, now);
-    await releaseGuestPracticeStart(firestore, ip, now);
+    const [guestDay, ipHour, ipDay] = first.reservation;
+    const originalHourExpiry = (await ipHour.get()).data()?.expireAt;
+    const originalDayExpiry = (await ipDay.get()).data()?.expireAt;
 
-    const hash = hashIpForDocId(ip);
-    const ipDayDoc = await db
-      .collection('practiceIpDay')
-      .doc(`${utcDayKey(now)}__${hash}`)
-      .get();
-    expect(ipDayDoc.data()?.starts).toBe(1);
-    const dayDoc = await db.collection('guestSpend').doc(utcDayKey(now)).get();
-    expect(dayDoc.data()?.starts).toBe(1);
+    vi.setSystemTime(new Date(after));
+    await releaseGuestPracticeStart(firestore, first.reservation);
+
+    expect((await guestDay.get()).data()?.starts).toBe(sameDayStarts);
+    expect((await ipHour.get()).data()).toMatchObject({ starts: 0, expireAt: originalHourExpiry });
+    expect((await ipDay.get()).data()).toMatchObject({
+      starts: sameDayStarts,
+      expireAt: originalDayExpiry,
+    });
+    for (const ref of next.reservation) {
+      expect((await ref.get()).data()?.starts).toBe(1);
+    }
   });
 
-  it('never drives a counter below zero on release', async () => {
-    const now = new Date('2026-11-10T15:30:00.000Z');
+  it('does not create a missing bucket or decrement below zero on release', async () => {
     const firestore = asFirestore(db);
-    await releaseGuestPracticeStart(firestore, '203.0.113.8', now);
-    const dayDoc = await db.collection('guestSpend').doc(utcDayKey(now)).get();
-    expect(dayDoc.data()?.starts).toBe(0);
+    const result = await reserveGuestPracticeStart(firestore, '203.0.113.8');
+    if (result.kind !== 'allow_new') throw new Error('Expected a reservation');
+
+    const [guestDay, ipHour, ipDay] = result.reservation;
+    await ipHour.delete();
+    await ipDay.delete();
+    await guestDay.update({ starts: 0 });
+    await releaseGuestPracticeStart(firestore, result.reservation);
+
+    expect((await guestDay.get()).data()?.starts).toBe(0);
+    expect((await ipHour.get()).exists).toBe(false);
+    expect((await ipDay.get()).exists).toBe(false);
   });
 });
 

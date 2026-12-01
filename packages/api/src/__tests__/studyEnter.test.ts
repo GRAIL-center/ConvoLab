@@ -78,6 +78,29 @@ describe('study.enter session ownership', () => {
     expect(setCalls).toEqual([['userId', ownerId]]);
   });
 
+  it('allows more than 120 participants to enter from the same address', async () => {
+    for (let index = 0; index < 121; index++) {
+      const pid = `campus-participant-${index}`;
+      const id = `campus-session-${index}`;
+      await testPrisma.conversationSession.create({
+        data: {
+          id,
+          userId: ownerId,
+          status: 'ACTIVE',
+          studySource: 'qualtrics_prolific',
+          prolificPid: pid,
+          studyTopic: 'Healthcare',
+        } as never,
+      });
+
+      const { caller } = makeContext(null);
+      await expect(caller.enter({ ...enterInput, pid })).resolves.toMatchObject({
+        sessionId: id,
+        alreadyExisted: true,
+      });
+    }
+  });
+
   it('resumes the owner without rewriting the cookie', async () => {
     const { caller, setCalls } = makeContext(ownerId);
     const result = await caller.enter(enterInput);

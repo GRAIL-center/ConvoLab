@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import type { Firestore } from '@google-cloud/firestore';
+import { createHmac } from 'node:crypto';
+import type { DocumentReference, Firestore } from '@google-cloud/firestore';
 
 /** New practice conversations a signed-in Google account may start each UTC month. */
 export const ACCOUNT_MONTHLY_LIMIT = 100;
@@ -50,14 +50,17 @@ export function utcHourKey(now = new Date()): string {
   return now.toISOString().slice(0, 13);
 }
 
-/**
- * The address is hashed before it becomes a Firestore document id, and the raw
- * IP is never stored in the document. Our privacy policy keeps IPs only in the
- * 30-day Cloud logs, so the per-IP counter must not be a second durable copy
- * (Hanna, PR #277). The hash is one-way and good enough to key a counter.
- */
-export function hashIpForDocId(ip: string): string {
-  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
+/** Key each UTC bucket without storing a raw address or a cross-window identifier. */
+export function hashIpForDocId(ip: string, windowKey: string): string {
+  const sessionKey = process.env.SESSION_KEY;
+  if (!sessionKey || !/^[a-f0-9]{64}$/i.test(sessionKey)) {
+    throw new Error('A 32-byte hex SESSION_KEY is required for guest practice counters');
+  }
+
+  return createHmac('sha256', Buffer.from(sessionKey, 'hex'))
+    .update(`convolab-practice-ip-v1\0${windowKey}\0${ip}`)
+    .digest('hex')
+    .slice(0, 32);
 }
 
 type AccountUsageCounts = {
@@ -149,6 +152,12 @@ type UsageDoc = {
   dayCount?: number;
 };
 
+export type GuestStartReservation = readonly DocumentReference[];
+
+type GuestStartDecision =
+  | { kind: 'allow_new'; reservation: GuestStartReservation }
+  | Extract<PracticeLimitDecision, { kind: 'refuse' }>;
+
 type CounterDoc = {
   starts?: number;
 };
@@ -200,7 +209,7 @@ export async function reserveAccountPracticeStart(
  * ceiling and the per-IP hourly and daily pauses. Returning guests that reopen
  * an existing conversation never call this.
  *
- * The per-IP counters are keyed on a hash of the address and carry an
+ * The per-IP counters are keyed on an HMAC of the address and carry an
  * `expireAt` for a Firestore TTL policy; the raw IP is never written (Hanna,
  * PR #277).
  */
@@ -208,16 +217,15 @@ export async function reserveGuestPracticeStart(
   db: Firestore,
   ip: string,
   now = new Date()
-): Promise<PracticeLimitDecision> {
+): Promise<GuestStartDecision> {
   const dayKey = utcDayKey(now);
   const hourKey = utcHourKey(now);
-  const ipHash = hashIpForDocId(ip);
   const expireAt = new Date(now.getTime() + IP_COUNTER_TTL_MS);
   // Flat doc ids (key__hash) so the in-memory fake and real Firestore both work
   // without a nested collection API.
   const guestRef = db.collection('guestSpend').doc(dayKey);
-  const ipHourRef = db.collection('practiceIp').doc(`${hourKey}__${ipHash}`);
-  const ipDayRef = db.collection('practiceIpDay').doc(`${dayKey}__${ipHash}`);
+  const ipHourRef = db.collection('practiceIp').doc(`${hourKey}__${hashIpForDocId(ip, hourKey)}`);
+  const ipDayRef = db.collection('practiceIpDay').doc(`${dayKey}__${hashIpForDocId(ip, dayKey)}`);
 
   return db.runTransaction(async (tx) => {
     const [guestSnap, ipHourSnap, ipDaySnap] = await Promise.all([
@@ -237,12 +245,12 @@ export async function reserveGuestPracticeStart(
       ipHourStarts,
       ipDayStarts,
     });
-    if (decision.kind !== 'allow_new') return decision;
+    if (decision.kind === 'refuse') return decision;
 
     tx.set(guestRef, { starts: guestDayStarts + 1, updatedAtMs: now.getTime() });
     tx.set(ipHourRef, { starts: ipHourStarts + 1, updatedAtMs: now.getTime(), expireAt });
     tx.set(ipDayRef, { starts: ipDayStarts + 1, updatedAtMs: now.getTime(), expireAt });
-    return { kind: 'allow_new' } as const;
+    return { kind: 'allow_new', reservation: [guestRef, ipHourRef, ipDayRef] };
   });
 }
 
@@ -254,40 +262,16 @@ export async function reserveGuestPracticeStart(
  */
 export async function releaseGuestPracticeStart(
   db: Firestore,
-  ip: string,
-  now = new Date()
+  reservation: GuestStartReservation
 ): Promise<void> {
-  const dayKey = utcDayKey(now);
-  const hourKey = utcHourKey(now);
-  const ipHash = hashIpForDocId(ip);
-  const guestRef = db.collection('guestSpend').doc(dayKey);
-  const ipHourRef = db.collection('practiceIp').doc(`${hourKey}__${ipHash}`);
-  const ipDayRef = db.collection('practiceIpDay').doc(`${dayKey}__${ipHash}`);
-
+  const updatedAtMs = Date.now();
   await db.runTransaction(async (tx) => {
-    const [guestSnap, ipHourSnap, ipDaySnap] = await Promise.all([
-      tx.get(guestRef),
-      tx.get(ipHourRef),
-      tx.get(ipDayRef),
-    ]);
-    const guestDayStarts = readStarts((guestSnap.exists ? guestSnap.data() : {}) as CounterDoc);
-    const ipHourStarts = readStarts((ipHourSnap.exists ? ipHourSnap.data() : {}) as CounterDoc);
-    const ipDayStarts = readStarts((ipDaySnap.exists ? ipDaySnap.data() : {}) as CounterDoc);
+    const snapshots = await Promise.all(reservation.map((ref) => tx.get(ref)));
 
-    tx.set(
-      guestRef,
-      { starts: Math.max(0, guestDayStarts - 1), updatedAtMs: now.getTime() },
-      { merge: true }
-    );
-    tx.set(
-      ipHourRef,
-      { starts: Math.max(0, ipHourStarts - 1), updatedAtMs: now.getTime() },
-      { merge: true }
-    );
-    tx.set(
-      ipDayRef,
-      { starts: Math.max(0, ipDayStarts - 1), updatedAtMs: now.getTime() },
-      { merge: true }
-    );
+    for (const snapshot of snapshots) {
+      if (!snapshot.exists) continue;
+      const starts = readStarts(snapshot.data() as CounterDoc);
+      tx.update(snapshot.ref, { starts: Math.max(0, starts - 1), updatedAtMs });
+    }
   });
 }

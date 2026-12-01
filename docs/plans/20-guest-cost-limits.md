@@ -2,7 +2,7 @@
 
 Implemented in `packages/api/src/lib/practiceLimits.ts` and enforced by `practice.start` in `packages/api/src/trpc/routers/practice.ts`. Provider spending alerts stay a console setting.
 
-The study flow (`/pilot`, `/study`, `trpc/routers/study.ts`) keeps its own cost model and is **not** subject to these caps. It does get two small, behaviour-preserving changes from this work: an IP rate limit on `study.enter` (shared with the other public routes, below), and, when the browser's cookie does not match the study session's owner, it now logs and switches to the session owner rather than failing — a participant who practiced or signed in first must never be locked out of their own study link.
+The study flow (`/pilot`, `/study`, `trpc/routers/study.ts`) keeps its own cost model. `study.enter` has no per-address rate limit, so participants on a shared campus network can open their study links at the same time. If a browser cookie does not match the study session's owner, `study.enter` logs the mismatch and switches the cookie to the session owner.
 
 ## Why
 
@@ -15,20 +15,20 @@ Checked on the server before a new session is created. Resuming a conversation a
 | Who | Cap | What happens when full |
 |-----|-----|------------------------|
 | Signed-in Google account | **100** new practice conversations per UTC month, and **8** per UTC day | Plain message; no new AI session |
-| Guest (no account) | **Five** free conversations per browser cookie (still behind reCAPTCHA) | Pressing Start reopens a session that still has allowance. After a chat's 600k tokens are spent, they can start another until five are used, then the screen asks them to sign in. Signing in keeps the conversations (merge in `auth/handlers.ts`) and then uses the account's 100 |
-| Shared network | **30** brand-new guest starts per IP per UTC hour, and **15** per IP per UTC day | Pause on new free starts. Returning signed-in users are not counted, so a dorm is not locked out. The daily cap is below the site-wide 50 so one address cannot drain the whole day's allowance in a couple of hours |
+| Guest (no account) | **Five** free conversations per browser cookie (still behind reCAPTCHA) | Pressing Start reopens the latest active practice session for the selected scenario if it has allowance left. A different scenario, a finished session, or a session that has used its allowance requires a new start. After five new starts, the screen asks them to sign in if they cannot resume. Signing in keeps the conversations (merge in `auth/handlers.ts`) and then uses the account's 100 |
+| Shared network | **30** brand-new guest starts per IP per UTC hour, and **15** per IP per UTC day | Three guests who each start five conversations from one campus address can pause new guest starts there until midnight UTC. Guests can still resume eligible sessions. Signed-in users use their account limits |
 | All guests together | **50** new guest conversations per UTC day | Cookie-clearing cannot mint more than that |
 
-Counters live in Firestore and update inside a real `runTransaction` (not the Prisma-style `$transaction` shim). A counter is handed back (`releaseGuestPracticeStart`) if a start fails after the counter was bumped but before the session exists, so a crash mid-start does not silently burn a start:
+Counters live in Firestore and update inside a real `runTransaction` (not the Prisma-style `$transaction` shim). If guest user, invitation, or session creation fails after reservation, `releaseGuestPracticeStart` refunds the original UTC buckets. A telemetry error after session creation leaves the counters charged:
 
 - `practiceUsage/{userId}` — `monthKey`, `monthCount`, `dayKey`, `dayCount` (removed with the account on deletion, `accountDeletion.ts`)
 - `guestSpend/{YYYY-MM-DD}` — `starts`
 - `practiceIp/{YYYY-MM-DDTHH}__{hashedIp}` — `starts`, `expireAt`
 - `practiceIpDay/{YYYY-MM-DD}__{hashedIp}` — `starts`, `expireAt`
 
-The per-IP counters key on a **hash** of the address and never store the raw IP; each carries an `expireAt` for a Firestore TTL policy. Our privacy policy keeps IPs only in the 30-day Cloud logs, so these counters must not be a second durable copy.
+Each per-IP counter uses a window-scoped **HMAC-SHA256** of the normalized address, keyed with the existing server-side `SESSION_KEY` and a purpose-specific label. Each document carries an `expireAt`. Raw IPs stay in the 30-day Cloud logs. Use the same key across instances. Rotating it starts fresh per-IP buckets for the current windows while leaving the site-wide daily count intact.
 
-The in-memory limiter in `packages/api/src/lib/ipRateLimit.ts` is for other public routes (`study.enter`, `feedback.submit`, `scenario.elaborate`). It is built on the same `createFixedWindowLimiter` as the native sign-in limit from #271, so it shares the IPv6 /64 grouping and the 50,000-key memory cap. It forgets its counts when Cloud Run starts another copy and is not this ceiling.
+The in-memory limiter in `packages/api/src/lib/ipRateLimit.ts` is for two public routes (`feedback.submit` and `scenario.elaborate`). It is built on the same `createFixedWindowLimiter` as the native sign-in limit from #271, so it shares the IPv6 /64 grouping and the 50,000-key memory cap. It forgets its counts when Cloud Run starts another copy and is not this ceiling.
 
 ## What the person sees
 

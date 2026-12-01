@@ -7,6 +7,7 @@ import { requestAddress } from '../../lib/ipRateLimit.js';
 import {
   decideGuestStart,
   GUEST_CONVERSATIONS_PER_COOKIE,
+  type GuestStartReservation,
   PRACTICE_LIMIT_MESSAGES,
   type PracticeLimitDecision,
   releaseGuestPracticeStart,
@@ -91,8 +92,7 @@ export const practiceRouter = router({
     // sends the X-ConvoLab-Client header, so its responses do not change.
     let authToken: string | undefined;
     // Track a bumped guest start so a later failure can hand it back (#277).
-    let guestStartAddress: string | undefined;
-    let guestStartReserved = false;
+    let guestStartReservation: GuestStartReservation | undefined;
 
     if (isSignedInAccount && userId) {
       const decision = await reserveAccountPracticeStart(ctx.firestore, userId);
@@ -176,11 +176,14 @@ export const practiceRouter = router({
       }
 
       // New guest conversation (first cookie, or next of the five after spending one).
-      guestStartAddress = requestAddress(ctx.req);
-      const decision = await reserveGuestPracticeStart(ctx.firestore, guestStartAddress);
+      const decision = await reserveGuestPracticeStart(ctx.firestore, requestAddress(ctx.req));
       if (decision.kind === 'refuse') refuse(decision);
-      guestStartReserved = true;
+      guestStartReservation = decision.reservation;
+    }
 
+    // Refund a guest start only if creation fails before the session exists.
+    let sessionId: string;
+    try {
       if (!userId) {
         const anonymousUser = await ctx.prisma.user.create({ data: { role: Role.GUEST } });
         userId = anonymousUser.id;
@@ -190,18 +193,7 @@ export const practiceRouter = router({
           authToken = issueAuthToken(anonymousUser.id, 'guest');
         }
       }
-    }
 
-    if (!userId) {
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Missing user for practice start',
-      });
-    }
-
-    // From here on a bumped guest counter must be handed back if we fail before
-    // the session exists, or a crash mid-start would silently burn a start.
-    try {
       const invitation = await ctx.prisma.invitation.create({
         data: {
           token: generateToken(),
@@ -216,13 +208,22 @@ export const practiceRouter = router({
         },
       });
 
-      const sessionId = await createSession({
+      sessionId = await createSession({
         scenarioId: scenario.id,
         userId,
         invitationId: invitation.id,
         status: 'ACTIVE',
       } as Parameters<typeof createSession>[0]);
+    } catch (err) {
+      if (guestStartReservation) {
+        await releaseGuestPracticeStart(ctx.firestore, guestStartReservation).catch(() => {
+          // Best effort: a failed refund must not mask the original error.
+        });
+      }
+      throw err;
+    }
 
+    try {
       await track(
         ctx.prisma,
         TelemetryEvents.CONVERSATION_STARTED,
@@ -234,16 +235,10 @@ export const practiceRouter = router({
         },
         { userId, sessionId }
       );
-
-      return { sessionId, authToken };
     } catch (err) {
-      if (guestStartReserved && guestStartAddress) {
-        await releaseGuestPracticeStart(ctx.firestore, guestStartAddress).catch(() => {
-          // Best effort: the counters self-heal on the next UTC rollover, so a
-          // failed refund must not mask the original error.
-        });
-      }
-      throw err;
+      ctx.req.log.warn({ err, sessionId }, 'Practice start telemetry failed');
     }
+
+    return { sessionId, authToken };
   }),
 });

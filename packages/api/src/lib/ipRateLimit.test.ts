@@ -41,6 +41,6 @@ describe('assertWithinRateLimit', () => {
     expect(() => assertWithinRateLimit('feedback.submit', addr)).toThrow(/Too many requests/);
     // A different address, and a different route, are unaffected.
     expect(() => assertWithinRateLimit('feedback.submit', other)).not.toThrow();
-    expect(() => assertWithinRateLimit('study.enter', addr)).not.toThrow();
+    expect(() => assertWithinRateLimit('scenario.elaborate', addr)).not.toThrow();
   });
 });
