@@ -58,8 +58,9 @@ export const placeholderCopy = {
     },
   ],
 
-  archetypesLabel: 'Who you might meet',
-  archetypesHint: 'Pick from the following AI partners.',
+  archetypesLabel: 'Which conversation do you want to get better at?',
+  archetypesHint:
+    'Pick one you actually face, with someone whose politics differ from yours but who you still want to get along with.',
 
   benefitsTitle: 'Benefits',
   benefits: [
@@ -85,7 +86,8 @@ export const placeholderCopy = {
   lappIntro: 'Four moves that keep a difficult conversation from collapsing into a fight.',
   lappDetails: {
     Listen: 'Hear what actually matters underneath their position.',
-    Acknowledge: 'Try to understand where they are coming from, even if you disagree with their opinions.',
+    Acknowledge:
+      'Try to understand where they are coming from, even if you disagree with their opinions.',
     Pivot: 'Ask whether they are open to hearing your perspective and wait for the answer.',
     Perspective: 'Speak in the first person about what you believe and why.',
   } as Record<string, string>,
@@ -95,15 +97,15 @@ export const placeholderCopy = {
     'ConvoLab is a research project on talking across political difference. We build tools that let anyone practice the skills that keep those conversations going.',
   aboutMission2:
     'Conversations you have here help us understand what types of communication actually work, and for whom.',
-  aboutResearchHeading: 'A platform for conversation research',
+  aboutResearchHeading: 'A platform for studying conversation',
   aboutResearch:
-    'ConvoLab supports research on how people talk across disagreement. The conversation partners, the coaching approach and the assessment methods can each be adapted, so other researchers can use the platform to study their own dialogue frameworks. Our study of cross-partisan conversation is its first application.',
-  aboutPersonasHeading: 'Designing the conversation partners',
-  // Rewritten 5 Nov 2026 (Hanna). aboutPersonas1 ends mid-sentence: AboutSection appends the Pew typology link and a full stop.
+    'ConvoLab is built as a research tool, not a single experiment. The conversation partner, the coach, and the scoring pipeline are all configurable, so other researchers can use the same infrastructure to teach and evaluate their own conversation frameworks, with ours as the first case study.',
+  aboutPersonasHeading: 'How we built the conversation partners',
+  // Iterated from Nebras's draft, 16 Oct 2026; viewpoints grounded in the Pew political typology (linked in AboutSection).
   aboutPersonas1:
-    'Each partner has a defined background, outlook and conversational style. The political personas’ positions on contested policy questions, how firmly each is held and how the persona responds when challenged, draw on the',
+    'Each conversation partner is built around a coherent outlook, a personal background, and a conversational style of its own, so it reads as a person with consistent beliefs rather than a collection of talking points. The political personas’ viewpoints are grounded in the',
   aboutPersonas2:
-    'Partners express their views consistently while responding to what the participant says. Their instructions require them to acknowledge uncertainty and to avoid factual claims they cannot support. The aim is to give participants a credible counterpart for practicing how to respond to disagreement, explain their own views and keep a conversation constructive.',
+    'Every political persona carries positions on the major issues, including how strongly each view is held and how it responds when challenged. Consistency safeguards keep beliefs and tone stable across a conversation, and factual-humility rules keep a partner from inventing statistics or studies, so disagreement stays natural and productive without turning into caricature.',
   teamTitle: 'The team',
   team: [
     {
@@ -122,6 +124,14 @@ export const placeholderCopy = {
       photo: '/team/daniel-schiff.jpg',
       // Facts from danielschiff.com/about; approved by Daniel, 5 Oct 2026.
       bio: "Daniel Schiff is an Associate Professor of Technology Policy in Purdue University's Department of Political Science and founding Co-Director of GRAIL, the Governance and Responsible AI Lab. His research examines how AI is governed, from public policy to industry practice, and its effects on education, work and misinformation. Before academia, he was JP Morgan Chase's founding Responsible AI Lead.",
+    },
+    {
+      initials: 'AL',
+      name: 'Andrew Le Blanc',
+      role: 'Developer',
+      photo: '/team/andrew-le-blanc.jpg',
+      // Andrew's own wording, 6 Oct 2026; his two profiles are linked in place.
+      bio: 'Andrew Le Blanc is a junior at Harvard College studying Computer Science. He enjoys building and researching technology at the intersection of artificial intelligence, software, and social impact. You can find his work at [github.com/andrewleblanc1](https://www.github.com/andrewleblanc1) and [linkedin.com/in/andrewleblanc1](https://www.linkedin.com/in/andrewleblanc1).',
     },
     {
       initials: 'AN',
@@ -146,7 +156,10 @@ export const placeholderCopy = {
       photo: '/team/jaskeerat-khosla.jpg',
       // Jaskeerat's own wording, 6 Oct 2026; renamed from Kiki at Hanna's ask, 15 Oct 2026.
       bio: 'Jaskeerat Khosla is a Computer Science student at Purdue University with interests in technology, data, and innovation. Alongside his work with ConvoLab, he works on industry-focused projects through Purdue\u2019s Data Mine, including data and AI initiatives with Cummins, and serves as President of Boiler Bhangra. He enjoys collaborating with others, solving complex problems, and turning ideas into meaningful outcomes.',
-      link: { label: 'Jaskeerat on LinkedIn', url: 'https://www.linkedin.com/in/jaskeerat-khosla/' },
+      link: {
+        label: 'Jaskeerat on LinkedIn',
+        url: 'https://www.linkedin.com/in/jaskeerat-khosla/',
+      },
     },
     {
       initials: 'NA',
@@ -195,7 +208,7 @@ export const placeholderCopy = {
     },
     {
       q: 'Is my conversation private?',
-      a: "We store your conversation on our servers so the app can work and so we can improve the partner and the coach. We study conversations for research only when you have agreed to take part in a study. The AI providers that write the partner's and coach's replies, Anthropic and Google, also process your messages. Neither trains its models on them. Anthropic deletes them within 30 days, and Google may log them to check for misuse. We do not sell conversations or share them outside the research team. If you signed in, your conversations are linked to your account, and you can delete the account and its conversations from the account menu. If you were a guest, email us the date and the partner you talked to, and we will remove that conversation.",
+      a: "We store your conversation on our servers so the app can work, so we can improve the coach, and so our research team can study what works. The AI providers that write the partner's and coach's replies also process your messages, but our agreements with them do not allow them to keep conversations or to train their models on conversations. We do not sell conversations or share them outside the research team. If you signed in, your conversations are linked to your account. If you were a guest, email us the date and the partner you talked to, and we will remove that conversation.",
     },
     {
       q: 'Is the partner a real person?',
@@ -216,8 +229,24 @@ export const placeholderCopy = {
 
 /** Anonymous marketing archetypes. Never use study persona names here. */
 export const MARKETING_ARCHETYPES = [
-  { id: 'holiday', label: 'Holiday table relative', hint: 'Family dinner politics' },
-  { id: 'systems', label: 'Progressive left', hint: 'Structural arguments' },
-  { id: 'community', label: 'MAGA right', hint: 'Fairness and institutions' },
-  { id: 'coworker', label: 'Defensive coworker', hint: 'Workplace feedback' },
+  {
+    id: 'holiday',
+    label: 'Disagreeing with family you love',
+    hint: 'A relative at the holiday table',
+  },
+  {
+    id: 'systems',
+    label: 'Hearing out someone further left',
+    hint: 'A progressive who argues from systems',
+  },
+  {
+    id: 'community',
+    label: 'Staying close to someone further right',
+    hint: 'A MAGA supporter focused on fairness',
+  },
+  {
+    id: 'coworker',
+    label: 'Keeping things civil at work',
+    hint: 'A coworker who gets defensive',
+  },
 ] as const;
