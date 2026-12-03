@@ -5,14 +5,23 @@ starts. reCAPTCHA does not work inside the installed app. So the app uses
 **Firebase App Check** instead. The phone itself vouches that the request comes
 from our real app: **App Attest** on iPhone, **Play Integrity** on Android.
 
-**Status (24 Nov 2026).** Done for iPhone: the App Check API is on for
-`convolab-490517`; the iOS app is registered in Firebase as "ConvoLab iOS"
-(`1:633459139926:ios:dd786326684746538a22f7`, bundle id
-`edu.harvard.ethics.convolab`, Apple Team ID `UHX83HR959`); App Attest is
-registered for it; and `GoogleService-Info.plist` is committed at
-`packages/app/ios/App/App/` (not yet added to the App target in Xcode). Nothing
-is enforced in Firebase. Still to do: everything for Android (needs the app in
-Play Console first), and the native wiring in Part 2.
+**Status (2 Dec 2026).** Part 1 (the console steps) is done for both phones.
+Still to do: the native wiring in Part 2, and the debug tokens (step 7).
+
+- **Both:** the App Check API is on for `convolab-490517`. Nothing is enforced
+  in Firebase.
+- **iPhone:** registered in Firebase as "ConvoLab iOS"
+  (`1:633459139926:ios:dd786326684746538a22f7`, bundle id
+  `edu.harvard.ethics.convolab`, Apple Team ID `UHX83HR959`). App Attest is
+  registered for it. `GoogleService-Info.plist` is committed at
+  `packages/app/ios/App/App/` (not yet added to the App target in Xcode).
+- **Android:** registered in Firebase as "ConvoLab Android"
+  (`1:633459139926:android:47ed8e7804324ba08a22f7`, package
+  `edu.harvard.ethics.convolab`), with the SHA-256 of the Play app signing key
+  (`47:47:75:A5:A6:26:27:8A:58:FA:76:90:9D:9C:42:71:46:63:D4:B5:2D:75:D9:19:5E:F0:1F:66:7B:8D:9A:CA`).
+  Play Integrity is registered for it, and Play Console is linked to the Cloud
+  project. `google-services.json` is downloaded but not committed yet; it goes
+  in with the Part 2 PR. The first Play build came from #299.
 
 How it works:
 
@@ -69,14 +78,16 @@ Firebase console > Project settings > General > Add app > Android.
 - Package name: `edu.harvard.ethics.convolab`
 - App nickname: `ConvoLab Android`
 - Add the **SHA-256** fingerprint of the **app signing key**. Find it in Play
-  Console > the app > Test and release > App integrity > App signing > "App
-  signing key certificate". (Not the upload key. Google re-signs the app with
-  the app signing key.)
+  Console > Protected with Play (shield icon in the left rail) > Play Store
+  protection (expand the row) > **Manage app signing via Play** > **Classic
+  key** tab > "App signing key certificate". (Not the upload key: Google
+  re-signs the app with the app signing key. Not the post-quantum key either.)
+  The fingerprint is public, not a secret.
 - Download **`google-services.json`**.
 
 ### 4. Register the App Check providers
 
-Firebase console > App Check > Apps.
+Firebase console > Security > App Check > Apps.
 
 - iOS app: choose **App Attest**. Save.
 - Android app: choose **Play Integrity**. Paste the same SHA-256 if asked. Save.
@@ -85,8 +96,9 @@ Firebase console > App Check > Apps.
 
 Play Integrity only works when Play Console knows our Cloud project.
 
-Play Console > the app > Test and release > App integrity > Play Integrity API >
-**Link a Cloud project** > choose `convolab-490517`.
+Play Console > Protected with Play > Play Integrity API > **Get started** >
+link an existing project > choose **ConvoLab** (that is the display name of
+`convolab-490517`; check the project number `633459139926`).
 
 ### 6. Hand over the two config files
 
