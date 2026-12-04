@@ -10,6 +10,13 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CoachPanel } from '../components/conversation/CoachPanel';
+import { IntroFocusCallout } from '../components/conversation/IntroFocusCallout';
+import {
+  dismissIntroFocus,
+  isIntroFocusDismissed,
+  shouldHoldForPartnerOpener,
+  shouldShowIntroFocus,
+} from '../components/conversation/introFocus';
 import { LappMetricsPanel } from '../components/conversation/LappMetricsPanel';
 import { MessageList } from '../components/conversation/MessageList';
 import { MobileMessageInput } from '../components/conversation/MobileMessageInput';
@@ -172,12 +179,16 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const [mobileView, setMobileView] = useState<'partner' | 'coach'>('partner');
   const [isMetricsSheetOpen, setIsMetricsSheetOpen] = useState(false);
   const [seenCoachCount, setSeenCoachCount] = useState(0);
+  const [introFocusDismissed, setIntroFocusDismissed] = useState(() =>
+    isIntroFocusDismissed(sessionId)
+  );
   const keyboardViewportHeight = useKeyboardViewportHeight();
 
   const {
     status,
     scenario,
     study,
+    historyLoaded,
     messages,
     sendMessage,
     isStreaming,
@@ -318,6 +329,29 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     coachMessages.length + asideMessages.filter((m) => m.role === 'coach').length;
   const unreadCoachCount = Math.max(0, coachItemCount - seenCoachCount);
   const isStudySession = study?.source === 'qualtrics_prolific';
+  const partnerOpener = mainMessages.find(
+    (message) => message.role === 'partner' && message.content.trim().length > 0
+  );
+  const introFocusState = {
+    isStudySession,
+    partnerOpens: study?.partnerOpens === true,
+    historyLoaded,
+    hasParticipantMessage,
+    dismissed: introFocusDismissed,
+  };
+  const holdForPartnerOpener = shouldHoldForPartnerOpener(introFocusState);
+  const showIntroFocus = shouldShowIntroFocus({
+    ...introFocusState,
+    hasPartnerOpener: Boolean(partnerOpener),
+    hasIntro: Boolean(scenario?.intro),
+  });
+  const leaveIntroFocus = () => {
+    dismissIntroFocus(sessionId);
+    setIntroFocusDismissed(true);
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  };
   const participantTurnCount = mainMessages.filter((m) => m.role === 'user').length;
   const canFinishStudy = !study || participantTurnCount >= study.minParticipantTurns;
   // The soft cap used to be a countdown to the end. It now marks the point where
@@ -391,8 +425,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     );
   }
 
-  // Loading state
-  if (status === 'connecting' && !scenario) {
+  // Loading state. Partner-opens waits here until history arrives so the
+  // unfocused intro does not flash before the opener.
+  if ((status === 'connecting' && !scenario) || holdForPartnerOpener) {
     return (
       <FullScreenMessage
         message={
@@ -446,7 +481,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       style={keyboardViewportHeight ? { height: keyboardViewportHeight } : undefined}
     >
       {/* Slim on phones so the keyboard leaves room for the conversation. */}
-      <header className="flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4">
+      <header
+        className={`flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 transition-opacity duration-1000 ease-out dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4 ${
+          showIntroFocus ? 'pointer-events-none opacity-60' : 'opacity-100'
+        }`}
+        aria-hidden={showIntroFocus}
+      >
         <div className="flex min-w-0 items-center gap-2 sm:gap-5">
           {!isStudySession && (
             <button
@@ -636,31 +676,32 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   isStreaming={isStreaming}
                   lappScores={lappScores}
                   showTone={coachEnabled}
+                  dimPartnerOpener={showIntroFocus}
+                  afterPartnerOpener={
+                    !hasParticipantMessage && scenario?.intro ? (
+                      <IntroFocusCallout
+                        heading={scenario.intro.heading}
+                        body={scenario.intro.body}
+                        focused={showIntroFocus}
+                        onDismiss={leaveIntroFocus}
+                      />
+                    ) : null
+                  }
                 />
-                {/* Partner-opens variant: the opener is already on screen but
-                    the participant has not spoken, so the scene-setting card
-                    still belongs here, under the bubble and above the input. */}
-                {!hasParticipantMessage && scenario?.intro && (
-                  <div className="mt-8 border-t border-[#e6e2d8] pt-8 text-center dark:border-[#2b2925]">
-                    <h2 className="font-serif text-3xl text-[#2e2b25] dark:text-[#f2efe7]">
-                      {scenario.intro.heading}
-                    </h2>
-                    <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-[#726d64] dark:text-[#9d9890]">
-                      {scenario.intro.body}
-                    </p>
-                  </div>
-                )}
                 <div ref={messagesEndRef} />
               </div>
             )}
           </div>
 
           <div
-            className={`absolute left-0 right-0 hidden px-6 transition-all duration-500 ease-out md:block ${
+            className={`absolute left-0 right-0 hidden px-6 transition-all duration-1000 ease-out md:block ${
               composerDocked
                 ? 'border-t border-[#ddd8cc] bg-[#fbfaf6]/95 py-4 dark:border-[#2b2925] dark:bg-[#151513]/95'
                 : 'pointer-events-none bg-transparent py-0'
-            } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
+            } ${mobileView === 'coach' ? 'max-lg:hidden' : ''} ${
+              showIntroFocus ? 'pointer-events-none opacity-60' : 'opacity-100'
+            }`}
+            aria-hidden={showIntroFocus}
             style={{
               top: composerDocked ? 'calc(100% - 196px)' : '58%',
               transform: composerDocked ? 'translateY(0)' : 'translateY(-50%)',
@@ -760,7 +801,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
             </div>
           </div>
 
-          <div className={mobileView === 'coach' ? 'hidden' : 'md:hidden'}>
+          <div
+            className={`${mobileView === 'coach' ? 'hidden' : 'md:hidden'} transition-opacity duration-1000 ease-out ${
+              showIntroFocus ? 'pointer-events-none opacity-60' : 'opacity-100'
+            }`}
+            aria-hidden={showIntroFocus}
+          >
             <MobileMessageInput
               onSendPartner={(content) => {
                 activateRails(content);
