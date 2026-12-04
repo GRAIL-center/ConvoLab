@@ -166,6 +166,15 @@ export const placeholderCopy = {
       link: { label: 'Rohan on LinkedIn', url: 'https://www.linkedin.com/in/rohan-sunchu/' },
     },
     {
+      initials: 'RD',
+      name: 'Renu Dommeti',
+      role: 'Research assistant',
+      photo: '/team/renu-dommeti.jpg',
+      // Renu's own wording, 4 Dec 2026 ("ConvoLabs" -> "ConvoLab").
+      bio: 'Renu Dommeti is a Harvard undergraduate studying Government with an interest in the intersection of civic discourse and public policy. She is passionate about exploring how artificial intelligence can facilitate productive conversations across political differences. At ConvoLab, she contributes to research on cross-partisan dialogue and the development of AI personas.',
+      link: { label: 'Renu on LinkedIn', url: 'https://www.linkedin.com/in/renu-dommeti/' },
+    },
+    {
       initials: 'AR',
       name: 'Abbey Ripstra',
       role: 'Design researcher (consulting)',
