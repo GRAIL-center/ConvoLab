@@ -46,12 +46,21 @@ describe("qualtricsWebhook auth", () => {
     assert.equal(isAuthorized(req), true);
   });
 
-  it("accepts the correct secret via query param", () => {
+  it("accepts the header even if a query secret is also sent", () => {
+    const req = fakeReq({
+      header: "s3cret-value",
+      query: {secret: "wrong"},
+      secretEnv: "s3cret-value",
+    });
+    assert.equal(isAuthorized(req), true);
+  });
+
+  it("rejects a secret that arrives only as a query param", () => {
     const req = fakeReq({
       query: {secret: "s3cret-value"},
       secretEnv: "s3cret-value",
     });
-    assert.equal(isAuthorized(req), true);
+    assert.equal(isAuthorized(req), false);
   });
 
   it("rejects a wrong secret", () => {
@@ -74,12 +83,12 @@ describe("qualtricsWebhook auth", () => {
     assert.equal(isAuthorized(req), false);
   });
 
-  it("prefers the header when both header and query secret are sent", () => {
+  it("ignores a query secret when the header is wrong", () => {
     const req = fakeReq({
-      header: "s3cret-value",
-      query: {secret: "wrong"},
+      header: "wrong",
+      query: {secret: "s3cret-value"},
       secretEnv: "s3cret-value",
     });
-    assert.equal(isAuthorized(req), true);
+    assert.equal(isAuthorized(req), false);
   });
 });

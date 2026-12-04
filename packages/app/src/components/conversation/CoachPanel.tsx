@@ -8,8 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import Markdown from 'react-markdown';
 import type { AsideMessage, LappScore, Message } from '../../hooks/useConversationSocket';
+import { SafeMarkdown } from './SafeMarkdown';
 
 interface CoachPanelProps {
   coachMessages: Message[]; // automatic coach responses (role=coach)
@@ -138,7 +138,7 @@ function CoachInsightCard({
         className={`text-sm leading-relaxed ${style.bodyColor}
                        [&_p]:mb-1 [&_p:last-child]:mb-0 [&_strong]:font-semibold`}
       >
-        <Markdown>{body}</Markdown>
+        <SafeMarkdown>{body}</SafeMarkdown>
         {'isStreaming' in message && message.isStreaming && (
           <span className="ml-1 animate-pulse opacity-60">▋</span>
         )}
@@ -179,7 +179,7 @@ function AsideResponseCard({
         className="text-sm text-[#1A1A1A] dark:text-[#D4D4D4] leading-relaxed
                       [&_p]:mb-1 [&_p:last-child]:mb-0"
       >
-        <Markdown>{message.content}</Markdown>
+        <SafeMarkdown>{message.content}</SafeMarkdown>
         {message.isStreaming && <span className="ml-1 animate-pulse opacity-60">▋</span>}
       </div>
     </div>

@@ -1,5 +1,5 @@
-import Markdown from 'react-markdown';
 import type { Message } from '../../hooks/useConversationSocket';
+import { SafeMarkdown } from './SafeMarkdown';
 
 type MessageTone = 'constructive' | 'warm' | 'neutral' | 'tense' | null;
 
@@ -120,7 +120,7 @@ export function MessageBubble({ message, partnerName, tone }: MessageBubbleProps
               </div>
             ) : (
               <div className="text-base leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0">
-                <Markdown>{message.content}</Markdown>
+                <SafeMarkdown>{message.content}</SafeMarkdown>
               </div>
             )}
             {message.action && (
@@ -184,7 +184,7 @@ export function MessageBubble({ message, partnerName, tone }: MessageBubbleProps
               </div>
             ) : (
               <div className="text-base leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_strong]:text-[#1A1A1A] dark:[&_strong]:text-[#EBEBEB]">
-                <Markdown>{message.content}</Markdown>
+                <SafeMarkdown>{message.content}</SafeMarkdown>
               </div>
             )}
           </div>
