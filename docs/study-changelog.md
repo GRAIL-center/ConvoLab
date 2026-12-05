@@ -45,7 +45,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 - **Consequence.** A participant with fewer than 6 replies at 8 minutes can no longer use the survey button until they reach 6; otherwise the conversation ends at 12 minutes as before, or they use "End conversation early" (recorded as `early_exit`).
 - **Both arms, identical.** Applies to sessions opened or reloaded after the deploy.
 
-## 2026-11-17: unlocked final-survey button reads "Keep chatting or continue to final survey"
+## 2026-11-17: unlocked final-survey button reads "Keep chatting or continue to final survey" (live 2026-11-18 ~01:05 UTC, revision `convolab-api-00158-cgs`)
 
 - **Why.** Team meeting, 17 Nov: the button should say plainly that participants can keep talking, not only that they may leave.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): once unlocked, the button reads "Keep chatting or continue to final survey" (was "Done talking? Go to final survey"). Style, the locked text and the unlock rule are unchanged.
@@ -99,7 +99,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-10-15: partner must verify volunteered current events (runtime prompt line)
+## 2026-10-15: partner must verify volunteered current events (runtime prompt line; live 2026-10-15 ~21:33 UTC, revision `convolab-api-00144-ncj`)
 
 - **Why.** With search offered but model-decided, the partner volunteered
   specific stale events as current when the participant had not asked about
@@ -122,7 +122,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-10-15: private coach asides no longer reach the partner (fix; leak live 2026-10-04 to this deploy)
+## 2026-10-15: private coach asides no longer reach the partner (fix live 2026-10-15 ~00:47 UTC, revision `convolab-api-00143-7sx`; leak live 2026-10-04 to this deploy)
 
 - **What was wrong.** Since the aside-memory change (PR #167, first deployed
   2026-10-04 with revision `convolab-api-00100-mqx`), a participant's private
@@ -293,13 +293,13 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-09-29 — coach panel highlights a newly arrived coach reply (treatment arm only; merged by Andrew as PR #129, entry added 30 Sep)
+## 2026-09-29 — coach panel highlights a newly arrived coach reply (treatment arm only; merged by Andrew as PR #129, entry added 30 Sep; live 2026-10-01 ~02:36 UTC, revision `convolab-api-00080-448`)
 
 When the coach posts an unprompted insight or answers a participant's question, the coach panel now shows a soft highlight ring around the new card for about two and a half seconds, so a participant who is reading the partner conversation notices that the coach has spoken. On narrow screens a dot appears on the coach icon; study sessions never show that icon, so this part does not reach the pilot. Nothing about the coach's text, timing or frequency changed, and the control arm has no coach panel, so it is unaffected. This is item #104 from the 15 September team meeting. It changes how noticeable the treatment is, not what it says, and is recorded here because anything a participant in either arm can see belongs in this log.
 
 ---
 
-## 2026-09-27: a deploy now carries prompt and scenario changes (reference data reconciled at startup) (code only, not yet live)
+## 2026-09-27: a deploy now carries prompt and scenario changes (reference data reconciled at startup) (live 2026-09-27 ~21:37 UTC, revision `convolab-api-00079-p9r`)
 
 - **What it does.** Every time the API starts (every Cloud Run revision, every
   new instance, every local restart) it runs `reconcileReferenceData()`
@@ -358,7 +358,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-27 — persona prompts stored as plain text files (no change to any prompt text)
+## 2026-09-27 — persona prompts stored as plain text files (no change to any prompt text; live 2026-09-27 ~21:37 UTC, revision `convolab-api-00079-p9r`)
 
 - **What changed.** The four study persona prompts moved out of TypeScript
   template strings (`packages/database/seed/prompts/*.ts`) into plain text
@@ -385,7 +385,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-26 — partner reply length: words-per-sentence and words-per-reply added to the runtime policy (code only, not yet live)
+## 2026-09-26 — partner reply length: words-per-sentence and words-per-reply added to the runtime policy (live 2026-09-26 ~13:55 UTC, revision `convolab-api-00078-v5j`)
 
 - **What was added.** Two lines in `PARTNER_RESPONSE_POLICY`
   (`packages/api/src/lib/partnerRuntimePrompt.ts`), placed right after the
@@ -413,7 +413,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-25 — partner runtime prompt: date is now the real date; reply-length policy covered by tests (code only, not yet live)
+## 2026-09-25 — partner runtime prompt: date is now the real date; reply-length policy covered by tests (live 2026-09-26 ~13:35 UTC, revision `convolab-api-00077-q95`)
 
 - **Wrong date since the fact block was added.** The partner's runtime fact
   block said "Today is August 6, 2026" as fixed text from the day it was
@@ -442,7 +442,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-25 — sessions now record which models they ran on (provenance for the frozen configuration; code only, not yet live)
+## 2026-09-25 — sessions now record which models they ran on (provenance for the frozen configuration; live 2026-09-25 ~19:52 UTC, revision `convolab-api-00076-cpj`)
 
 The pre-analysis plan pins the partner, coach and live-scorer models and
 requires the archive to say which model produced each transcript. Until now no
@@ -479,7 +479,7 @@ same as before.
 
 ---
 
-## 2026-09-25 — export: coaching-engagement columns (analysis tooling only, no participant-facing change)
+## 2026-09-25 — export: coaching-engagement columns (analysis tooling only, no participant-facing change; live 2026-09-25 ~19:52 UTC, revision `convolab-api-00076-cpj`)
 
 The transcript export (`scripts/export_transcripts_firestore.py`) now writes
 three coaching-engagement columns into the `study` block of every study
@@ -514,7 +514,7 @@ analysis script that runs on a researcher's machine, so no deploy and no
 
 ---
 
-## 2026-09-23 — pilot stays desktop-only: mobile controls hidden in study sessions, viewport gate on entry (code only, not yet live)
+## 2026-09-23 — pilot stays desktop-only: mobile controls hidden in study sessions, viewport gate on entry (live 2026-09-25 ~13:45 UTC, revision `convolab-api-00075-lbd`)
 
 Pre-analysis plan Section 3.1 registers the pilot as a laptop or desktop study:
 the coach sits in a rail beside the conversation, which the layout only does at
@@ -578,7 +578,7 @@ plan cannot use.
 
 ---
 
-## 2026-09-23 — partner-opens variant behind a per-session flag (code only, not yet live)
+## 2026-09-23 — partner-opens variant behind a per-session flag (live 2026-09-25 ~13:45 UTC, revision `convolab-api-00075-lbd`)
 
 Today the participant always writes first: they meet a scene-setting card, an
 empty conversation, and the question "How do you begin?". This adds the other
@@ -682,7 +682,7 @@ should not be read as measurements.
 
 ---
 
-## 2026-09-21 — one conversation per participant, enforced (code only, not yet live)
+## 2026-09-21 — one conversation per participant, enforced (live 2026-09-21 ~18:52 UTC, revision `convolab-api-00072-bjl`)
 
 A participant who finished their conversation and then reopened the study link
 used to get a brand-new session. `study.enter` resumed a prior session only
@@ -715,7 +715,7 @@ content.
 
 ---
 
-## 2026-09-21 — pilot landing page: corrected when the coach starts suggesting (code only, not yet live)
+## 2026-09-21 — pilot landing page: corrected when the coach starts suggesting (live 2026-09-21 ~13:42 UTC, revision `convolab-api-00070-qt4`)
 
 The treatment-arm support box said "Once you send your first message, a coach
 appears beside the conversation with suggestions...". The coach panel does open
@@ -740,7 +740,7 @@ drawing attention to a turn that is itself scored post-hoc.
 
 ---
 
-## 2026-09-16 — scene-setting intro replaces the empty-conversation copy (code only, not yet live)
+## 2026-09-16 — scene-setting intro replaces the empty-conversation copy (live 2026-09-20 ~23:07 UTC, revision `convolab-api-00069-25z`)
 
 Before the participant's first message the conversation page used to read
 "<Name> is ready when you are. Open with a question. Listen before you push."
@@ -764,7 +764,7 @@ page, not a message, and is not part of the transcript.
 
 ---
 
-## 2026-09-16 — NOT A STUDY CHANGE: public-app personas get their own names (code only, not yet live)
+## 2026-09-16 — NOT A STUDY CHANGE: public-app personas get their own names (live 2026-09-20 ~23:07 UTC, revision `convolab-api-00069-25z`)
 
 The four study personas now exist twice in the seed. The pilot records
 (`progressive-left-*`, `populist-right-*`) are unchanged: Mark Johnson and
@@ -795,7 +795,7 @@ mismatch. Commit `280e489`.
 
 ---
 
-## 2026-09-05 — partner names matched across ideology (code only, not yet live)
+## 2026-09-05 — partner names matched across ideology (live 2026-09-05 ~14:11 UTC, revision `convolab-api-00066-6vv`)
 
 All four personas are now **Mark Johnson** (male) and **Megan Johnson**
 (female), replacing Marcus/Maya Johnson on the left and Max/Megan Briggs on the
