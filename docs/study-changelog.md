@@ -20,7 +20,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-12-01: partners ease off if the participant seems genuinely distressed (not yet live)
+## 2026-12-01: partners ease off if the participant seems genuinely distressed (live 2026-12-04 ~22:25 UTC, revision `convolab-api-00162-8sx`; prompts reconciled 22:24:40 UTC)
 
 - **Why.** Hanna, 1 Dec: no partner prompt said what to do if a participant is genuinely hurt or upset rather than just arguing (found while reviewing the Angry Uncle persona, #272).
 - **What changed** (`packages/database/seed/prompts/{male,female}{Maga,Progressive}.txt`): three lines added after "Do not endorse political violence.": if the other person seems genuinely hurt, frightened, or distressed, rather than simply disagreeing, the partner eases off, softens their tone, stops pressing the argument and responds with ordinary warmth, without changing their views. Identical in all four prompts apart from name and pronouns.
@@ -29,7 +29,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-11-27: new partner openers for all 14 topic openers (not yet live)
+## 2026-11-27: new partner openers for all 14 topic openers (live 2026-11-28 ~14:12 UTC, revision `convolab-api-00161-m7z`)
 
 - **Why.** The team revised the openers (Hanna, 27 Nov; source: `ConvoLab_partner_openers_10Nov2026.docx`, "Proposed revision" column).
 - **What changed** (`packages/api/src/lib/partnerOpeners.ts`): all 14 topic openers replaced with the team's revised wording, copied verbatim apart from straight apostrophes, trimmed trailing spaces and two grammar fixes Hanna approved on 28 Nov (right Healthcare "there are serious problems", was "there's"; right Environment "I want clean air, but I worry", was "I want clean air. But, I worry"). Every opener still starts "Hi, how's your day going?" and ends on the partner's position. The middle line is no longer identical: several openers now give the partner a personal detail first (owns a gun, works in construction, runs a small business, has organized workers, rents a home, worked in home health care), and the left Environment and left Healthcare openers drop "I've been thinking quite a bit about" altogether. Topic and partner ideology are therefore no longer the only differences between openers. The generic own-topic opener is unchanged.
@@ -38,7 +38,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-11-24: final-survey button needs 6 replies AND 8 minutes (not yet live)
+## 2026-11-24: final-survey button needs 6 replies AND 8 minutes (live 2026-11-24 ~22:03 UTC, revision `convolab-api-00160-hs9`)
 
 - **Why.** Hanna, 24 Nov: six short replies can take under three minutes, and the pilot wants participants to spend at least eight minutes in the conversation.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): the "Keep chatting or continue to final survey" button unlocks only once the participant has sent 6 replies **and** 8 minutes have passed (was 6 replies **or** 8 minutes). The banner "You can continue as long as you like, or head to the survey whenever you are ready" now appears at that same moment, not at 8 minutes regardless of replies. While locked, the button reads "Final survey opens after a few more replies" if replies are short, or "Final survey opens a little later" if only time is short. "End conversation early" and the 12-minute automatic stop are unchanged.
@@ -51,19 +51,19 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): once unlocked, the button reads "Keep chatting or continue to final survey" (was "Done talking? Go to final survey"). Style, the locked text and the unlock rule are unchanged.
 - **Both arms, identical.** Applies to sessions opened or reloaded after the deploy.
 
-## 2026-11-04: final-survey button no longer lights up when it unlocks, and reads "Done talking? Go to final survey" (not yet live)
+## 2026-11-04: final-survey button no longer lights up when it unlocks, and reads "Done talking? Go to final survey" (live 2026-11-04 ~00:51 UTC, revision `convolab-api-00155-9rf`)
 
 - **Why.** Once the reply minimum was reached, the button switched from a grey outline to a bright filled button, which invited participants to leave the conversation right away.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): the button keeps the same grey outline style before and after it unlocks; only the dimming of the locked state goes away. Once unlocked it reads "Done talking? Go to final survey" (was "Continue to final survey"). The unlock rule is unchanged.
 - **Both arms, identical.** Applies to sessions opened or reloaded after the deploy.
 
-## 2026-11-03: "N replies left" counter removed from the conversation screen (not yet live)
+## 2026-11-03: "N replies left" counter removed from the conversation screen (live 2026-11-04 ~00:11 UTC, revision `convolab-api-00154-mkh`)
 
 - **Why.** Pilot feedback: the countdown felt stressful. It counted toward a minimum (the final survey unlocks after `minParticipantTurns`, 6 by default), but read like a limit.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): no number is shown. While the survey is locked, the (disabled) button reads "Final survey opens after a few more replies"; once unlocked it reads "Continue to final survey" with "Finish whenever you are ready" beside it, as before. The unlock rule itself is unchanged.
 - **Both arms, identical.** Applies to sessions opened or reloaded after the deploy. Compare participant turn counts before and after the deploy if pacing matters for analysis.
 
-## 2026-11-03: partner and coach told the US Eastern date and about Election Day (not yet live)
+## 2026-11-03: partner and coach told the US Eastern date and about Election Day (live 2026-11-03 ~21:51 UTC, revision `convolab-api-00152-d6c`)
 
 - **Why.** User testing on Election Day 2026: asked "have you been to the polls yet?", the partner said it would vote "tomorrow". Search was available but not used, and the runtime context gave only the date. The date was also computed in UTC, so every US evening the model believed it was already the next day.
 - **What changed** (`packages/api/src/lib/partnerRuntimePrompt.ts`, the runtime fact context appended to every partner reply and used by the coach):
@@ -75,7 +75,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-10-28: partner openers start with a greeting (not yet live)
+## 2026-10-28: partner openers start with a greeting (live 2026-10-28 ~18:52 UTC, revision `convolab-api-00149-rj5`)
 
 - **Why.** Hanna, 28 Oct: the one-sentence openers of 1 Oct felt abrupt, a
   stranger stating a political position with no hello.
