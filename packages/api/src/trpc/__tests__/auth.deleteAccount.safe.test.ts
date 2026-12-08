@@ -7,18 +7,22 @@ vi.mock('../../lib/firebaseAdmin.js', () => ({
   getFirebaseAdminAuth: () => ({ deleteUser }),
 }));
 
-const { authRouter } = await import('../routers/auth.js');
-const testSetup = await import('../../__tests__/setup.js');
+const fakeDb = new FakeFirestore();
+vi.mock('../../../../database/src/firestoreClient', () => ({
+  getFirestoreClient: () => fakeDb,
+}));
 
-const firestore = new FakeFirestore();
+const { prisma } = await import('../../../../database/index');
+const { authRouter } = await import('../routers/auth.js');
+
 let sessionDeleted: boolean;
 let loggedErrors: unknown[];
 
 function makeCaller() {
   const ctx = {
     userId: 'u1',
-    prisma: testSetup.testPrisma,
-    firestore: firestore as never,
+    prisma,
+    firestore: fakeDb as never,
     req: {
       session: {
         get: () => undefined,
@@ -38,8 +42,8 @@ function makeCaller() {
 }
 
 async function seedUser() {
-  await testSetup.testPrisma.user.create({ data: { id: 'u1', role: 'USER', name: 'Ada' } });
-  await testSetup.testPrisma.externalIdentity.create({
+  await prisma.user.create({ data: { id: 'u1', role: 'USER', name: 'Ada' } });
+  await prisma.externalIdentity.create({
     data: {
       id: 'identity1',
       userId: 'u1',
@@ -51,8 +55,8 @@ async function seedUser() {
 }
 
 async function seedGoogleOnlyUser() {
-  await testSetup.testPrisma.user.create({ data: { id: 'u1', role: 'USER', name: 'Ada' } });
-  await testSetup.testPrisma.externalIdentity.create({
+  await prisma.user.create({ data: { id: 'u1', role: 'USER', name: 'Ada' } });
+  await prisma.externalIdentity.create({
     data: {
       id: 'identity1',
       userId: 'u1',
@@ -64,10 +68,10 @@ async function seedGoogleOnlyUser() {
 }
 
 beforeEach(async () => {
-  await testSetup.testPrisma.externalIdentity.deleteMany();
-  await testSetup.testPrisma.contactMethod.deleteMany();
-  await testSetup.testPrisma.user.deleteMany();
-  (firestore as unknown as { collections: Map<string, unknown> }).collections = new Map();
+  (fakeDb as unknown as { collections: Map<string, unknown> }).collections = new Map();
+  await prisma.externalIdentity.deleteMany();
+  await prisma.contactMethod.deleteMany();
+  await prisma.user.deleteMany();
   deleteUser.mockReset().mockResolvedValue(undefined);
   sessionDeleted = false;
   loggedErrors = [];
@@ -80,7 +84,7 @@ describe('auth.deleteAccount', () => {
     await expect(makeCaller().deleteAccount()).resolves.toEqual({ deleted: true });
 
     expect(deleteUser).toHaveBeenCalledWith('firebase-uid-1');
-    expect(await testSetup.testPrisma.user.findUnique({ where: { id: 'u1' } })).toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: 'u1' } })).toBeNull();
     expect(sessionDeleted).toBe(true);
   });
 
@@ -92,7 +96,7 @@ describe('auth.deleteAccount', () => {
 
     await expect(makeCaller().deleteAccount()).resolves.toEqual({ deleted: true });
 
-    expect(await testSetup.testPrisma.user.findUnique({ where: { id: 'u1' } })).toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: 'u1' } })).toBeNull();
     expect(sessionDeleted).toBe(true);
   });
 
@@ -102,7 +106,7 @@ describe('auth.deleteAccount', () => {
     await expect(makeCaller().deleteAccount()).resolves.toEqual({ deleted: true });
 
     expect(deleteUser).not.toHaveBeenCalled();
-    expect(await testSetup.testPrisma.user.findUnique({ where: { id: 'u1' } })).toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: 'u1' } })).toBeNull();
     expect(sessionDeleted).toBe(true);
   });
 
@@ -115,7 +119,7 @@ describe('auth.deleteAccount', () => {
       message: expect.stringContaining('Your ConvoLab data is still intact'),
     });
 
-    expect(await testSetup.testPrisma.user.findUnique({ where: { id: 'u1' } })).not.toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: 'u1' } })).not.toBeNull();
     expect(sessionDeleted).toBe(false);
     expect(loggedErrors).toHaveLength(1);
   });
