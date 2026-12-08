@@ -144,11 +144,14 @@ Useful URLs:
 - API: `http://localhost:3000`
 - Firebase Emulator UI: `http://localhost:4000`
 
-The `dev:emulator` script sets:
+The `dev:emulator` script starts both Firestore and Firebase Auth emulators and
+sets:
 
 ```env
 FIRESTORE_PROJECT_ID=convolab-dev
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+FIREBASE_AUTH_PROJECT_ID=convolab-dev
 ```
 
 Leave `FIRESTORE_EMULATOR_HOST` unset when you intentionally want to use a real

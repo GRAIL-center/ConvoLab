@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import {
   AnimatedEllipsis,
@@ -37,7 +37,6 @@ export function Invite() {
   const user = authData?.user;
   const isGuest = user?.role === 'GUEST';
   const hasUsage = (user?.sessionCount ?? 0) > 0;
-
   const {
     data: invitation,
     isLoading,
@@ -55,7 +54,7 @@ export function Invite() {
       if (data.authToken) setAuthToken(data.authToken);
 
       // Invalidate auth query so UserMenu updates to show guest state
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      queryClient.invalidateQueries(trpc.auth.me.pathFilter());
 
       // Navigate to conversation
       navigate(`/conversation/${data.sessionId}`);
@@ -127,8 +126,8 @@ export function Invite() {
       await fetch(url, { method: 'POST', credentials: 'include', headers: nativeAuthHeaders() });
       clearAuthToken();
       setShowSignOutConfirm(false);
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
-      queryClient.invalidateQueries({ queryKey: ['invitation', 'validate'] });
+      queryClient.invalidateQueries(trpc.auth.me.pathFilter());
+      queryClient.invalidateQueries(trpc.invitation.validate.pathFilter());
     } catch (error) {
       console.error('Failed to sign out:', error);
     }
@@ -350,9 +349,9 @@ export function Invite() {
         <div className="mt-6 border-t pt-4 space-y-2">
           <p className="text-center text-sm text-gray-500">
             Want to save your progress?{' '}
-            <a href={apiUrl('/api/auth/google')} className="text-blue-600 hover:underline">
-              Sign in with Google
-            </a>
+            <Link to="/login" className="text-blue-600 hover:underline">
+              Sign in
+            </Link>
           </p>
           {isGuest && (
             <p className="text-center text-xs text-gray-400">

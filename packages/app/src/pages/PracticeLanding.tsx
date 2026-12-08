@@ -1,10 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import Recaptcha from '../components/Recaptcha';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { apiUrl } from '../lib/apiUrl';
 import { setAuthToken } from '../lib/authToken';
 import { PersonaPicker, type PracticeScenario } from './practice/PersonaPicker';
 import { PracticeMarketing } from './practice/PracticeMarketing';
@@ -175,14 +174,6 @@ export function PracticeLanding() {
     startWithScenario(selectedScenario.id, recaptchaToken);
   };
 
-  const handleSignIn = () => {
-    if (!selectedScenario || !canStartLive) return;
-    sessionStorage.setItem(PENDING_SCENARIO_KEY, String(selectedScenario.id));
-    window.location.href = apiUrl(
-      `/api/auth/google?next=${encodeURIComponent('/?resumePractice=1')}`
-    );
-  };
-
   const handleStartSignedIn = () => {
     if (!selectedScenario || !canStartLive) return;
     startWithScenario(selectedScenario.id);
@@ -281,16 +272,28 @@ export function PracticeLanding() {
             </p>
 
             <div className="mx-auto mt-8 flex w-full max-w-sm flex-col items-center gap-3">
-              <a
-                href={apiUrl(`/api/auth/google?next=${encodeURIComponent('/?resumePractice=1')}`)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleSignIn();
+              <Link
+                to={`/login?next=${encodeURIComponent('/?resumePractice=1')}`}
+                onClick={() => {
+                  if (selectedScenario) {
+                    sessionStorage.setItem(PENDING_SCENARIO_KEY, String(selectedScenario.id));
+                  }
                 }}
                 className="flex w-full items-center justify-center rounded-xl bg-[#328278] px-7 py-[15px] text-[0.95rem] font-semibold text-white transition hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#328278] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7faf9] dark:bg-[#eeeae1] dark:text-[#151513] dark:focus-visible:ring-[#eeeae1] dark:focus-visible:ring-offset-[#11110f]"
               >
                 Sign in
-              </a>
+              </Link>
+              <Link
+                to={`/login?next=${encodeURIComponent('/?resumePractice=1')}`}
+                onClick={() => {
+                  if (selectedScenario) {
+                    sessionStorage.setItem(PENDING_SCENARIO_KEY, String(selectedScenario.id));
+                  }
+                }}
+                className="flex w-full items-center justify-center rounded-xl border border-black/15 px-7 py-[15px] text-[0.95rem] font-semibold text-[#1a1916] transition hover:bg-black/[0.03] dark:border-white/15 dark:text-[#f2efe7] dark:hover:bg-white/[0.04]"
+              >
+                Sign in with email or create an account
+              </Link>
 
               {/* The captcha belongs to the guest path only (signing in skips
                   it), so it sits under the divider with the guest button:

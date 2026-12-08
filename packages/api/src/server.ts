@@ -48,6 +48,7 @@ import { runStartupSeedingOnce } from './lib/startupSeeding.js';
 import oauthPlugin from './plugins/oauth.js';
 import sessionPlugin from './plugins/session.js';
 import authRoutes from './routes/auth.js';
+import firebaseAuthRoutes from './routes/firebaseAuth.js';
 import nativeAuthRoutes from './routes/nativeAuth.js';
 import { createContext } from './trpc/context.js';
 import { type AppRouter, appRouter } from './trpc/router.js';
@@ -111,6 +112,7 @@ if (process.env.SESSION_KEY) {
   await fastify.register(sessionPlugin);
   await fastify.register(oauthPlugin);
   await fastify.register(authRoutes);
+  await fastify.register(firebaseAuthRoutes);
   await fastify.register(nativeAuthRoutes);
 
   // tRPC (requires session for context)
