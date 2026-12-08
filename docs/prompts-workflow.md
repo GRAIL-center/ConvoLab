@@ -10,9 +10,11 @@ participants. Applies to the four persona prompts in
 | `femaleProgressive.txt` | `progressive-left-female` (Megan Johnson) | `general-progressive-female` (Emily Davis) |
 | `maleMaga.txt` | `populist-right-male` (Mark Johnson) | `general-populist-male` (Ryan Taylor) |
 | `femaleMaga.txt` | `populist-right-female` (Megan Johnson) | `general-populist-female` (Ashley Brown) |
+| `angryUncle.txt` | N/A | `angry-uncle-thanksgiving` (Richard "Rick" Miller) |
 
-The public-app copies are generated at seed time by renaming the pilot text,
-so edit only the pilot names (Mark Johnson, Megan Johnson) in these files.
+The four study personas' public-app copies are generated at seed time by renaming
+the pilot text. Use the pilot names (Mark Johnson, Megan Johnson) in those files.
+Edit the public-only Angry Uncle prompt directly in Git.
 
 ## Where prompts are edited: GitHub, not the Google Doc (decided 27 Sep 2026)
 
