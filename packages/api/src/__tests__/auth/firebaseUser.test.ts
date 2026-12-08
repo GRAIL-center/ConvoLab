@@ -33,27 +33,40 @@ describe('handleFirebaseAuth', () => {
     expect(contact).toMatchObject({ userId: result.user.id, verified: true, primary: true });
   });
 
-  it('links a verified Firebase email to the existing Google account', async () => {
+  it('does not link a verified Firebase email to an existing Google account', async () => {
     const google = createGoogleUserInfo({ email: 'person@example.com' });
     const existing = await handleGoogleAuth(google, undefined, testPrisma);
 
-    const result = await handleFirebaseAuth(
-      {
-        uid: 'firebase-uid-linked',
-        email: 'person@example.com',
-        emailVerified: true,
-        name: 'Email Person',
-      },
-      undefined,
-      testPrisma
-    );
+    await expect(
+      handleFirebaseAuth(
+        {
+          uid: 'firebase-uid-linked',
+          email: 'person@example.com',
+          emailVerified: true,
+          name: 'Email Person',
+        },
+        undefined,
+        testPrisma
+      )
+    ).rejects.toThrow('firebase_email_already_linked');
 
-    expect(result.user.id).toBe(existing.user.id);
     expect(await testPrisma.user.count()).toBe(1);
     const identities = await testPrisma.externalIdentity.findMany({
       where: { userId: existing.user.id },
     });
-    expect(identities.map((identity) => identity.provider).sort()).toEqual(['firebase', 'google']);
+    expect(identities.map((identity) => identity.provider)).toEqual(['google']);
+    expect(
+      await testPrisma.externalIdentity.findUnique({
+        where: {
+          provider_externalId: { provider: 'firebase', externalId: 'firebase-uid-linked' },
+        },
+      })
+    ).toBeNull();
+    expect(
+      await testPrisma.contactMethod.findUnique({
+        where: { type_value: { type: 'email', value: 'person@example.com' } },
+      })
+    ).toMatchObject({ userId: existing.user.id, verified: true });
   });
 
   it('does not link to an account through an unverified contact email', async () => {
@@ -89,23 +102,25 @@ describe('handleFirebaseAuth', () => {
     ).toMatchObject({ userId: result.user.id });
   });
 
-  it('merges a signed-in guest into the Firebase account', async () => {
+  it('does not merge a signed-in guest into an existing Google account by email', async () => {
     const google = createGoogleUserInfo({ email: 'person@example.com' });
     const existing = await handleGoogleAuth(google, undefined, testPrisma);
     const guest = await testPrisma.user.create({ data: { role: 'GUEST' } });
 
-    const result = await handleFirebaseAuth(
-      {
-        uid: 'firebase-uid-linked',
-        email: 'person@example.com',
-        emailVerified: true,
-      },
-      guest.id,
-      testPrisma
-    );
+    await expect(
+      handleFirebaseAuth(
+        {
+          uid: 'firebase-uid-linked',
+          email: 'person@example.com',
+          emailVerified: true,
+        },
+        guest.id,
+        testPrisma
+      )
+    ).rejects.toThrow('firebase_email_already_linked');
 
-    expect(result.user.id).toBe(existing.user.id);
-    expect(await testPrisma.user.findUnique({ where: { id: guest.id } })).toBeNull();
+    expect(await testPrisma.user.findUnique({ where: { id: guest.id } })).not.toBeNull();
+    expect(await testPrisma.user.findUnique({ where: { id: existing.user.id } })).not.toBeNull();
   });
 
   it('rejects unverified email before creating a ConvoLab user', async () => {

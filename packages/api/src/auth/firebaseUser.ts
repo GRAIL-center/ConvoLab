@@ -30,14 +30,28 @@ export async function handleFirebaseAuth(
     user = await prisma.user.findUnique({ where: { id: existingIdentity.userId } });
     if (!user) throw new Error(`Firebase identity ${existingIdentity.id} points at a missing user`);
   } else {
-    // A verified Firebase email may already belong to a Google-authenticated
-    // ConvoLab account. Reuse that user so enabling email/password doesn't
-    // split their history into a second account.
+    // A verified email can identify an existing account only when it has no
+    // authentication identity yet. Never attach Firebase credentials to an
+    // established Google or other identity based on email alone.
     const existingContact = await prisma.contactMethod.findUnique({
       where: { type_value: { type: 'email', value: email } },
     });
     if (existingContact?.verified) {
-      user = await prisma.user.findUnique({ where: { id: existingContact.userId } });
+      const existingContactUser = await prisma.user.findUnique({
+        where: { id: existingContact.userId },
+      });
+      if (existingContactUser) {
+        const existingContactIdentities = await prisma.externalIdentity.findMany({
+          where: { userId: existingContactUser.id },
+        });
+        if (existingContactIdentities.length > 0) {
+          // Email verification alone must not attach a new credential to an
+          // established Google or other identity. Credential linking while
+          // signed in is not currently supported by the app.
+          throw new Error('firebase_email_already_linked');
+        }
+        user = existingContactUser;
+      }
     }
 
     if (!user && sessionUserId) {
