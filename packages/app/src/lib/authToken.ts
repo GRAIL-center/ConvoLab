@@ -12,6 +12,7 @@ import { apiUrl } from './apiUrl';
  */
 
 const STORAGE_KEY = 'convolab.authToken';
+export const NATIVE_SIGN_IN_COMPLETE_EVENT = 'convolab:native-sign-in-complete';
 
 export function isNativeApp(): boolean {
   // PHASE 3: return Capacitor.isNativePlatform()
@@ -150,6 +151,9 @@ export async function completeNativeSignIn(callbackUrl: string): Promise<boolean
   if (!response.ok) return false;
   const { authToken } = (await response.json()) as { authToken: string };
   setAuthToken(authToken);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(NATIVE_SIGN_IN_COMPLETE_EVENT));
+  }
   return true;
 }
 

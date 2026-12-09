@@ -1,14 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createTRPCClient, httpBatchLink } from '@trpc/client';
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import type { AppRouter } from './api/trpc';
-import { TRPCProvider } from './api/trpc';
+import { TRPCProvider, useTRPC } from './api/trpc';
 import { FeedbackButton } from './components/FeedbackButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
 import { AdminLayout } from './layouts/AdminLayout';
 import { apiUrl } from './lib/apiUrl';
-import { isNativeApp, nativeAuthHeaders } from './lib/authToken';
+import { isNativeApp, NATIVE_SIGN_IN_COMPLETE_EVENT, nativeAuthHeaders } from './lib/authToken';
 import { Feedback } from './pages/admin/Feedback';
 import { Telemetry } from './pages/admin/Telemetry';
 import { UserDetail } from './pages/admin/UserDetail';
@@ -16,6 +17,7 @@ import { UserList } from './pages/admin/UserList';
 import { Conversation } from './pages//Conversation';
 import { Home } from './pages/Home';
 import { Invite } from './pages/Invite';
+import LoginPage from './pages/Login';
 import { PilotLanding } from './pages/PilotLanding';
 import { PracticeLanding } from './pages/PracticeLanding';
 import { InvitationDetail } from './pages/research/InvitationDetail';
@@ -82,6 +84,21 @@ function ResearchObserveRedirect() {
   return <Navigate to={`/admin/invitations/${invitationId}/observe`} replace />;
 }
 
+function NativeAuthRefreshListener() {
+  const queryClient = useQueryClient();
+  const trpc = useTRPC();
+
+  useEffect(() => {
+    const refreshAuth = () => {
+      void queryClient.invalidateQueries(trpc.auth.me.pathFilter());
+    };
+    window.addEventListener(NATIVE_SIGN_IN_COMPLETE_EVENT, refreshAuth);
+    return () => window.removeEventListener(NATIVE_SIGN_IN_COMPLETE_EVENT, refreshAuth);
+  }, [queryClient, trpc]);
+
+  return null;
+}
+
 export function App() {
   const queryClient = getQueryClient();
   const trpcClient = getTRPCClient();
@@ -89,6 +106,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+        <NativeAuthRefreshListener />
         <BrowserRouter>
           <Routes>
             {/* Full-screen conversation page (no main header) */}
@@ -97,9 +115,8 @@ export function App() {
             {/* Public practice landing is the app entry; /practice kept as alias */}
             <Route path="/" element={<PracticeLanding />} />
             <Route path="/practice" element={<Navigate to="/" replace />} />
-            {/* /signup rendered a blank page (mobile audit, issue #135); there
-                is no signup distinct from signing in, so send it home. */}
-            <Route path="/signup" element={<Navigate to="/" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<Navigate to="/login?mode=signup" replace />} />
             <Route path="/study" element={<Study />} />
 
             {/* Admin area with sidebar layout */}

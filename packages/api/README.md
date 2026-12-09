@@ -57,6 +57,11 @@ FRONTEND_URL=http://localhost:5173
 # Session
 SESSION_KEY=<64-char-hex>  # openssl rand -hex 32
 
+# Firebase Auth Admin SDK (optional if it matches FIRESTORE_PROJECT_ID)
+FIREBASE_AUTH_PROJECT_ID=your-firebase-auth-project-id
+# Local ADC: gcloud auth application-default login
+# Deployed runtimes: attach a service account with Firebase Auth verification access.
+
 # Google OAuth
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
@@ -75,6 +80,11 @@ Credentials. The same credentials are used for Vertex AI when
 ```bash
 gcloud auth application-default login
 ```
+
+The Firebase Admin SDK verifies email/password ID tokens using Application
+Default Credentials. It uses `FIREBASE_AUTH_PROJECT_ID`, falling back to
+`FIRESTORE_PROJECT_ID`. Local Auth emulator mode sets
+`FIREBASE_AUTH_EMULATOR_HOST` and does not use production Auth credentials.
 
 Docker Compose mounts local gcloud credentials into the API container.
 
