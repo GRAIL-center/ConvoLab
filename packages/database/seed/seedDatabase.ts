@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@workspace/database';
 import {
   ANGRY_UNCLE_PROMPT,
+  DIFFICULT_COWORKER_PROMPT,
   FEMALE_MAGA_PROMPT,
   FEMALE_PROGRESSIVE_PROMPT,
   MALE_MAGA_PROMPT,
@@ -322,30 +323,15 @@ const SCENARIOS = [
   ...PILOT_SCENARIOS,
   ...GENERAL_SCENARIOS,
   {
-    name: 'Difficult Coworker Feedback',
+    ...DEFAULT_DEBATE_SCENARIO_CONFIG,
+    name: 'Difficult Coworker',
     slug: 'difficult-coworker',
     audience: 'general',
-    partnerModel: 'google:gemini-2.5-flash',
-    partnerUseWebSearch: true,
-    coachUseWebSearch: false,
     description:
-      'Practice giving constructive feedback to a defensive coworker about missed deadlines.',
-    partnerPersona: 'A coworker who becomes defensive when receiving feedback',
-    partnerSystemPrompt: `You are a coworker who tends to get defensive when receiving criticism. You're actually insecure about your performance and worry about being judged. When someone brings up issues with your work, you:
-- Initially make excuses or deflect
-- May become emotional or accusatory
-- Eventually can be reached if the other person is patient and empathetic
-
-You're not a bad person - you're just struggling and don't have great coping mechanisms.`,
-    coachSystemPrompt: `You are a conversation coach helping the user give difficult feedback to a defensive coworker. Your role is to:
-
-1. Guide them to use "I" statements rather than accusatory language
-2. Help them acknowledge the coworker's emotions
-3. Suggest focusing on specific behaviors, not character
-4. Encourage separating the person from the problem
-5. Help them work toward collaborative solutions
-
-Be supportive and remind them that defensive reactions are normal. Coach them through staying calm and empathetic.`,
+      'Practice talking politics with a coworker who argues the other side of whatever you say.',
+    partnerPersona: 'Jordan Hale',
+    partnerSystemPrompt: DIFFICULT_COWORKER_PROMPT,
+    coachSystemPrompt: GENERIC_DEBATE_COACH_PROMPT,
   },
 ];
 

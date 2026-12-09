@@ -11,6 +11,7 @@ participants. Applies to the four persona prompts in
 | `maleMaga.txt` | `populist-right-male` (Mark Johnson) | `general-populist-male` (Ryan Taylor) |
 | `femaleMaga.txt` | `populist-right-female` (Megan Johnson) | `general-populist-female` (Ashley Brown) |
 | `angryUncle.txt` | N/A | `angry-uncle-thanksgiving` (Richard "Rick" Miller) |
+| `difficultCoworker.txt` | N/A | `difficult-coworker` (Jordan Hale) |
 
 The four study personas' public-app copies are generated at seed time by renaming
 the pilot text. Use the pilot names (Mark Johnson, Megan Johnson) in those files.

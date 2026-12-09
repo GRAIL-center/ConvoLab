@@ -219,5 +219,5 @@ export const MARKETING_ARCHETYPES = [
   { id: 'holiday', label: 'Holiday table relative', hint: 'Family dinner politics' },
   { id: 'systems', label: 'Progressive left', hint: 'Structural arguments' },
   { id: 'community', label: 'MAGA right', hint: 'Fairness and institutions' },
-  { id: 'coworker', label: 'Defensive coworker', hint: 'Workplace feedback' },
+  { id: 'coworker', label: 'Contrarian coworker', hint: 'Break-room politics' },
 ] as const;

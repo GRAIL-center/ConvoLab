@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
  * rather than an edit inside a TypeScript template string.
  *
  * Sources include the four "Newest Version" study files and the supplied Angry
- * Uncle persona. Preserve the source wording; only repository text-file
+ * Uncle and Difficult Coworker personas. Preserve the source wording; only repository text-file
  * formatting (ROLE: first, LF line endings, one trailing newline) is normalized.
  *
  * The files are read relative to this module, so the same code works when it
@@ -26,7 +26,7 @@ export const PERSONA_PROMPT_FILES = [
 
 export type PersonaPromptFile = (typeof PERSONA_PROMPT_FILES)[number];
 
-export const GENERAL_PERSONA_PROMPT_FILES = ['angryUncle'] as const;
+export const GENERAL_PERSONA_PROMPT_FILES = ['angryUncle', 'difficultCoworker'] as const;
 export const ALL_PERSONA_PROMPT_FILES = [
   ...PERSONA_PROMPT_FILES,
   ...GENERAL_PERSONA_PROMPT_FILES,
@@ -50,3 +50,4 @@ export const FEMALE_MAGA_PROMPT = loadPersonaPrompt('femaleMaga');
 export const MALE_PROGRESSIVE_PROMPT = loadPersonaPrompt('maleProgressive');
 export const FEMALE_PROGRESSIVE_PROMPT = loadPersonaPrompt('femaleProgressive');
 export const ANGRY_UNCLE_PROMPT = loadPersonaPrompt('angryUncle');
+export const DIFFICULT_COWORKER_PROMPT = loadPersonaPrompt('difficultCoworker');

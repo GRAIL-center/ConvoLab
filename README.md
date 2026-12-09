@@ -137,7 +137,7 @@ CI runs the `vitest.safe` and `vitest.atomic` configs only.
 
 ## Current Status (October 2026)
 
-- **Live at [convolab.us](https://convolab.us).** A public practice site: pick one of six AI partners (from a relative at the holiday table to a defensive coworker), start as a guest or sign in, and practice with the coach beside you. Each page explains the LAPP method, the team, and how conversations are stored.
+- **Live at [convolab.us](https://convolab.us).** A public practice site: pick one of six AI partners (from a relative at the holiday table to a contrarian coworker), start as a guest or sign in, and practice with the coach beside you. Each page explains the LAPP method, the team, and how conversations are stored.
 - **Research pilot (Phase 1).** A randomized pilot comparing practice with and without the coach, run through Qualtrics and Prolific at `/pilot` and `/study`. Laptop and desktop only. IRB-approved; the pre-analysis plan is being finalised and the pilot has not launched yet.
 - **Mobile app (planned).** ConvoLab is being packaged as an iPhone and Android app with Capacitor. Phase 1 (one configurable API address) is done; phase 2 (sign-in that works in a native app) is in progress, see [plan 18](./docs/plans/18-native-sign-in.md). Voice conversations are being explored for later.
 
