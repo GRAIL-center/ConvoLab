@@ -802,7 +802,7 @@ export class ConversationManager {
     }
 
     if (role === 'partner') {
-      systemPrompt = buildPartnerSystemPrompt(systemPrompt);
+      systemPrompt = buildPartnerSystemPrompt(systemPrompt, new Date(), scenario?.slug);
     }
     if (role === 'coach') {
       systemPrompt +=
