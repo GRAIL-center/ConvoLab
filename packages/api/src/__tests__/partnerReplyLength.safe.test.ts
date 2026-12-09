@@ -20,7 +20,11 @@ import {
   electionLine,
   usElectionDay,
   buildPartnerSystemPrompt,
+  CHALLENGE_QUESTION_SCENARIO_SLUGS,
+  CHALLENGE_QUESTIONS_LINE,
+  NO_FOLLOW_UP_QUESTIONS_LINE,
   PARTNER_RESPONSE_POLICY,
+  partnerResponsePolicy,
 } from '../lib/partnerRuntimePrompt.js';
 import { buildStudyPrompt } from '../trpc/routers/study.js';
 
@@ -149,6 +153,47 @@ describe('response-length policy in the final partner prompt (test 2)', () => {
     expect(countOccurrences(final, 'RESPONSE LENGTH:')).toBe(1);
     for (const line of NEW_LENGTH_LINES) expect(countOccurrences(final, line)).toBe(1);
     expect(final.endsWith(PARTNER_RESPONSE_POLICY)).toBe(true);
+  });
+});
+
+describe('pointed questions for the Difficult Coworker only (#267)', () => {
+  it('the policy ends with the no-follow-up-questions line it replaces', () => {
+    expect(PARTNER_RESPONSE_POLICY.endsWith(`\n${NO_FOLLOW_UP_QUESTIONS_LINE}`)).toBe(true);
+  });
+
+  it('difficult-coworker gets the same policy with only the last line swapped', () => {
+    const final = buildPartnerSystemPrompt(
+      seededPrompt('difficult-coworker'),
+      NOW,
+      'difficult-coworker'
+    );
+    expect(final).not.toContain(NO_FOLLOW_UP_QUESTIONS_LINE);
+    expect(final.endsWith(`\n${CHALLENGE_QUESTIONS_LINE}`)).toBe(true);
+    const policy = partnerResponsePolicy('difficult-coworker');
+    expect(final.endsWith(policy)).toBe(true);
+    expect(policy.slice(0, -CHALLENGE_QUESTIONS_LINE.length)).toBe(
+      PARTNER_RESPONSE_POLICY.slice(0, -NO_FOLLOW_UP_QUESTIONS_LINE.length)
+    );
+  });
+
+  it('no study or other public scenario is on the list', () => {
+    for (const slug of [...STUDY_SLUGS, ...GENERAL_SLUGS, 'angry-uncle-thanksgiving']) {
+      expect(CHALLENGE_QUESTION_SCENARIO_SLUGS.has(slug)).toBe(false);
+      expect(partnerResponsePolicy(slug)).toBe(PARTNER_RESPONSE_POLICY);
+    }
+    expect(partnerResponsePolicy(null)).toBe(PARTNER_RESPONSE_POLICY);
+    expect(partnerResponsePolicy(undefined)).toBe(PARTNER_RESPONSE_POLICY);
+  });
+
+  it('study prompts passed with a pilot slug keep the unchanged policy', () => {
+    for (const slug of STUDY_SLUGS) {
+      const final = buildPartnerSystemPrompt(
+        buildStudyPrompt(seededPrompt(slug), 'Taxes'),
+        NOW,
+        slug
+      );
+      expect(final.endsWith(PARTNER_RESPONSE_POLICY)).toBe(true);
+    }
   });
 });
 
