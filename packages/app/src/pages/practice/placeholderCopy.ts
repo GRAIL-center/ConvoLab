@@ -175,6 +175,18 @@ export const placeholderCopy = {
       link: { label: 'Renu on LinkedIn', url: 'https://www.linkedin.com/in/renu-dommeti/' },
     },
     {
+      initials: 'FF',
+      name: 'Frankie Fox',
+      role: 'Research assistant',
+      photo: '/team/frankie-fox.jpg',
+      // Frankie's own wording, 8 Dec 2026.
+      bio: 'Frankie is a Harvard College student from London studying Social Studies, with a secondary in Mind, Brain, and Behavior. Drawn to civic dialogue, she led visual and verbal communication workshops for students in the UK and South Africa. She also interned at Search for Common Ground, supporting digital peacebuilding, including a project on deliberative friction in AI for conflict settings. Her interests center on preserving human agency, authorship and debate today, particularly how AI shapes affective experience.',
+      link: {
+        label: 'Frankie on LinkedIn',
+        url: 'https://www.linkedin.com/in/frankie-fox-aa7241336/',
+      },
+    },
+    {
       initials: 'AR',
       name: 'Abbey Ripstra',
       role: 'Design researcher (consulting)',
