@@ -9,6 +9,7 @@ import { LappGuideModal } from './LappGuideModal';
 import { LAPP_GUIDE } from './lappGuide';
 import { PracticeNav } from './PracticeNav';
 import { MARKETING_ARCHETYPES, placeholderCopy } from './placeholderCopy';
+import { ResearchAffiliation } from './ResearchAffiliation';
 import { Reveal } from './Reveal';
 import {
   accent,
@@ -30,6 +31,9 @@ const LAPP = [
   ['P', 'Pivot'],
   ['P', 'Perspective'],
 ] as const;
+
+/** The four moves climb left to right on wide screens, one after the other. */
+const LAPP_STEP_OFFSETS = ['lg:mt-28', 'lg:mt-[4.5rem]', 'lg:mt-9', ''];
 
 type PracticeMarketingProps = {
   isSignedIn: boolean;
@@ -53,31 +57,43 @@ export function PracticeMarketing({
         <FeatureWhy />
 
         <section id="meet" className={section} aria-labelledby="archetypes-title">
-          <div className={`${container} text-center`}>
-            <Reveal>
+          <div className={container}>
+            <Reveal className="text-center lg:text-right">
               <h2 id="archetypes-title" className={sectionTitle}>
                 {placeholderCopy.archetypesLabel}
               </h2>
-              <p className={`mx-auto mt-4 max-w-md text-[0.95rem] ${muted}`}>
+              <p className={`mx-auto mt-3 max-w-xl text-[1.02rem] leading-relaxed lg:mr-0 ${soft}`}>
                 {placeholderCopy.archetypesHint}
               </p>
             </Reveal>
-            <ul className="mt-10 grid list-none grid-cols-2 gap-3 p-0 sm:mt-12 sm:flex sm:flex-wrap sm:justify-center">
+
+            <ul className="mt-10 grid list-none grid-cols-2 gap-3 p-0 sm:mt-12 sm:gap-4 lg:grid-cols-4 lg:gap-5 lg:pb-8">
               {MARKETING_ARCHETYPES.map((archetype, index) => (
-                <li key={archetype.id}>
+                <li key={archetype.id} className={index % 2 === 1 ? 'lg:translate-y-8' : ''}>
                   <Reveal delayMs={index * 90} className="h-full">
-                    <div className="h-full rounded-2xl border border-black/10 bg-[#ffffff] px-4 py-3 text-center sm:px-6 sm:py-3.5 dark:border-white/10 dark:bg-[#171612]">
-                      <div className={`${serif} text-[1.05rem] font-medium tracking-[-0.01em]`}>
+                    <div className="flex h-full flex-col rounded-2xl border border-black/10 bg-[#ffffff] p-4 text-left sm:p-6 dark:border-white/10 dark:bg-[#171612]">
+                      <span
+                        className={`${serif} flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-[1rem] dark:border-white/10 ${accent}`}
+                        aria-hidden="true"
+                      >
+                        {archetype.label.charAt(0)}
+                      </span>
+                      <div
+                        className={`${serif} mt-4 text-[1.05rem] font-medium leading-snug tracking-[-0.01em] sm:mt-6 sm:text-[1.2rem]`}
+                      >
                         {archetype.label}
                       </div>
-                      <div className={`mt-0.5 text-[0.75rem] ${muted}`}>{archetype.hint}</div>
+                      <div className={`mt-1 text-[0.78rem] ${muted}`}>{archetype.hint}</div>
                     </div>
                   </Reveal>
                 </li>
               ))}
             </ul>
 
-            <Reveal delayMs={150} className="mt-10 flex flex-col items-center gap-3 sm:mt-16">
+            <Reveal
+              delayMs={150}
+              className="mt-10 flex flex-col items-center gap-3 sm:mt-12 lg:mt-14 lg:flex-row-reverse lg:justify-start lg:gap-5"
+            >
               <button type="button" onClick={onChoosePartner} className={primaryButton}>
                 {placeholderCopy.ctaLabel}
               </button>
@@ -104,9 +120,9 @@ export function PracticeMarketing({
                 {placeholderCopy.lappIntro}
               </p>
             </Reveal>
-            <ul className="mt-10 grid list-none grid-cols-2 gap-3 p-0 sm:mt-14 sm:gap-5 lg:grid-cols-4">
+            <ul className="mt-10 grid list-none grid-cols-2 gap-3 p-0 sm:mt-14 sm:gap-5 lg:grid-cols-4 lg:items-start">
               {LAPP.map(([letter, title], index) => (
-                <li key={title}>
+                <li key={title} className={LAPP_STEP_OFFSETS[index]}>
                   <Reveal delayMs={index * 100} className="h-full">
                     <div className={`${panel} h-full p-5 sm:p-7`}>
                       <span
@@ -157,7 +173,11 @@ export function PracticeMarketing({
             <img src="/convolab-logo.svg" alt="" className="h-5 w-5" />
             <span className="text-sm font-semibold">ConvoLab</span>
           </div>
-          <p className={`${serif} text-[0.95rem] italic ${muted}`}>{placeholderCopy.purdueLine}</p>
+          <ResearchAffiliation
+            className="items-center sm:flex-row sm:gap-5"
+            textClassName="text-[0.95rem]"
+            logoClassName="h-6"
+          />
         </div>
       </footer>
     </div>

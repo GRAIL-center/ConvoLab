@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
-import { DialogueGraphic } from './DialogueGraphic';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { DialogueGraphic, HeroBubbles } from './DialogueGraphic';
 import { PhoneMockup } from './PhoneMockup';
 import { placeholderCopy } from './placeholderCopy';
+import { ResearchAffiliation } from './ResearchAffiliation';
 import { muted, primaryButton, scrollToSection, serif, soft, textLink } from './ui';
 import { useScrollProgress } from './useScrollProgress';
+
+const ConstellationStarfield = lazy(() =>
+  import('../../components/ui/ConstellationStarfield').then((module) => ({
+    default: module.ConstellationStarfield,
+  }))
+);
 
 function lerp(from: number, to: number, t: number) {
   return from + (to - from) * t;
@@ -27,17 +34,21 @@ export function Hero({ onChoosePartner }: { onChoosePartner: () => void }) {
       ref={ref}
       className="relative -mt-[73px] overflow-hidden px-6 pb-24 pt-[calc(73px+4rem)] sm:px-10 lg:min-h-screen lg:pb-28 lg:pt-[calc(73px+5rem)]"
     >
-      <DialogueGraphic className="pointer-events-none absolute inset-0 h-full w-full text-[#1a1916] dark:text-[#f2efe7]" />
+      {/* Fades out at the bottom so the hero blends into the page background. */}
       <div
-        className="pointer-events-none absolute -right-24 top-24 h-[460px] w-[460px] rounded-full bg-[#86c7c2]/[0.30] blur-3xl dark:bg-[#8fb5ae]/[0.08]"
+        className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black_65%,transparent)]"
         aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -left-32 top-[38%] h-[380px] w-[380px] rounded-full bg-[#ceb888]/[0.28] blur-3xl dark:bg-[#ceb888]/[0.07]"
-        aria-hidden="true"
-      />
+      >
+        <DialogueGraphic className="absolute inset-0 h-full w-full text-[#1a1916] dark:text-[#f2efe7]" />
+        <div className="absolute -right-24 top-24 h-[460px] w-[460px] rounded-full bg-[#86c7c2]/[0.30] blur-3xl dark:bg-[#8fb5ae]/[0.08]" />
+        <div className="absolute -left-32 top-[38%] h-[380px] w-[380px] rounded-full bg-[#ceb888]/[0.28] blur-3xl dark:bg-[#ceb888]/[0.07]" />
+      </div>
+      <HeroBubbles />
+      <Suspense fallback={null}>
+        <ConstellationStarfield scrollProgress={progress} />
+      </Suspense>
 
-      <div className="relative mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
+      <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
         <div
           className={`text-center transition-[opacity,transform] duration-1000 ease-out motion-reduce:transition-none lg:text-left ${
             entered
@@ -55,16 +66,21 @@ export function Hero({ onChoosePartner }: { onChoosePartner: () => void }) {
           >
             {placeholderCopy.heroHeadline}
           </h1>
-          <p className={`mx-auto mt-5 max-w-[46ch] text-[1.05rem] leading-relaxed text-balance lg:mx-0 ${soft}`}>
+          <p
+            className={`mx-auto mt-5 max-w-[46ch] text-[1.05rem] leading-relaxed text-balance lg:mx-0 ${soft}`}
+          >
             {placeholderCopy.heroSupport}
           </p>
           <div className="mt-9 flex flex-col items-center gap-4 lg:items-start">
-            <button type="button" onClick={onChoosePartner} className={primaryButton}>
+            <button
+              type="button"
+              onClick={onChoosePartner}
+              className={primaryButton}
+              data-star-outline="rect"
+            >
               {placeholderCopy.ctaLabel}
             </button>
-            <p className={`${serif} text-[1.02rem] italic ${muted}`}>
-              {placeholderCopy.purdueLine}
-            </p>
+            <ResearchAffiliation className="items-center lg:items-start" />
           </div>
         </div>
 
@@ -77,7 +93,7 @@ export function Hero({ onChoosePartner }: { onChoosePartner: () => void }) {
         type="button"
         onClick={() => scrollToSection('how')}
         aria-label="Scroll to how it works"
-        className={`absolute bottom-7 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 transition-opacity duration-300 lg:flex ${muted} ${textLink}`}
+        className={`absolute bottom-7 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-2 transition-opacity duration-300 lg:flex ${muted} ${textLink}`}
         style={{
           opacity: Math.max(0, 1 - progress * 6),
           pointerEvents: progress > 0.15 ? 'none' : undefined,

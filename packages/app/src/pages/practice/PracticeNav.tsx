@@ -8,7 +8,7 @@ import { muted, scrollToSection, textLink } from './ui';
 // nav never promises a section the reader cannot then find by name.
 const LINKS = [
   { id: 'how', label: 'How it works' },
-  { id: 'meet', label: 'Who you might meet' },
+  { id: 'meet', label: 'Conversations' },
   { id: 'benefits', label: 'Benefits' },
   { id: 'lapp', label: 'The four moves' },
   { id: 'about', label: 'About' },

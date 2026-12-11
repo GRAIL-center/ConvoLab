@@ -1,6 +1,6 @@
 /**
- * Abstract dialogue art for the hero: two speech forms on either side of a
- * wavering horizon. Colors come from currentColor so both themes work.
+ * Abstract dialogue art for the hero: a wavering horizon behind the content.
+ * Colors come from currentColor so both themes work.
  */
 export function DialogueGraphic({ className = '' }: { className?: string }) {
   return (
@@ -13,24 +13,6 @@ export function DialogueGraphic({ className = '' }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <linearGradient
-          id="practiceSplit"
-          x1="0"
-          y1="360"
-          x2="1200"
-          y2="360"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.06" />
-          <stop offset="48%" stopColor="currentColor" stopOpacity="0.015" />
-          <stop offset="52%" stopColor="currentColor" stopOpacity="0.015" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.07" />
-        </linearGradient>
-      </defs>
-
-      <rect width="1200" height="720" fill="url(#practiceSplit)" />
-
       <path
         d="M-20 420 C240 360, 420 480, 600 420 C780 360, 960 480, 1220 420"
         stroke="currentColor"
@@ -43,34 +25,66 @@ export function DialogueGraphic({ className = '' }: { className?: string }) {
         strokeOpacity="0.05"
         strokeWidth="1"
       />
+    </svg>
+  );
+}
 
-      <g className="motion-safe:animate-[practiceDrift_12s_ease-in-out_infinite]">
+type BubbleProps = { className?: string; tail: 'left' | 'right'; dots?: string };
+
+/**
+ * One outlined speech bubble with typing dots, sized by its container's width.
+ * The hero starfield traces this path; its copy lives in outlineTargets.ts.
+ */
+function SpeechBubble({ className = '', tail, dots = '#86c7c2' }: BubbleProps) {
+  return (
+    <svg
+      className={`pointer-events-none absolute h-auto ${className}`}
+      viewBox="30 60 370 310"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+      data-star-outline="bubble"
+      data-star-mirrored={tail === 'right' ? '' : undefined}
+    >
+      <g transform={tail === 'right' ? 'translate(430 0) scale(-1 1)' : undefined}>
         <path
           d="M40 150 C40 100, 90 70, 160 70 H270 C340 70, 390 120, 390 180 C390 240, 340 290, 270 290 H150 L80 360 L96 290 C60 272, 40 230, 40 180 Z"
           fill="currentColor"
-          fillOpacity="0.045"
+          fillOpacity="0.05"
           stroke="currentColor"
-          strokeOpacity="0.16"
-          strokeWidth="1.5"
+          strokeOpacity="0.2"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
         />
-        <circle cx="150" cy="180" r="5" fill="#86c7c2" fillOpacity="0.5" />
-        <circle cx="185" cy="180" r="5" fill="#86c7c2" fillOpacity="0.32" />
-        <circle cx="220" cy="180" r="5" fill="#86c7c2" fillOpacity="0.18" />
       </g>
-
-      <g className="motion-safe:animate-[practiceDrift_14s_ease-in-out_infinite_reverse]">
-        <path
-          d="M1170 520 C1170 470, 1120 440, 1050 440 H940 C870 440, 820 490, 820 550 C820 610, 870 660, 940 660 H1060 L1130 730 L1114 660 C1150 642, 1170 600, 1170 550 Z"
-          fill="currentColor"
-          fillOpacity="0.04"
-          stroke="currentColor"
-          strokeOpacity="0.14"
-          strokeWidth="1.5"
-        />
-        <circle cx="960" cy="550" r="5" fill="#8fb5ae" fillOpacity="0.42" />
-        <circle cx="995" cy="550" r="5" fill="#8fb5ae" fillOpacity="0.28" />
-        <circle cx="1030" cy="550" r="5" fill="#8fb5ae" fillOpacity="0.16" />
-      </g>
+      <circle cx="180" cy="180" r="9" fill={dots} fillOpacity="0.55" />
+      <circle cx="215" cy="180" r="9" fill={dots} fillOpacity="0.36" />
+      <circle cx="250" cy="180" r="9" fill={dots} fillOpacity="0.2" />
     </svg>
+  );
+}
+
+/**
+ * Two bubbles placed in the hero's open space at each breakpoint: the outer
+ * edges on phones and tablets, and the gap between the headline and the phone
+ * mockup on wide screens.
+ */
+export function HeroBubbles() {
+  return (
+    <div className="pointer-events-none absolute inset-0 text-[#1a1916] dark:text-[#f2efe7]">
+      <div className="absolute inset-0 motion-safe:animate-[practiceDrift_12s_ease-in-out_infinite]">
+        <SpeechBubble
+          tail="left"
+          className="-left-8 bottom-[3%] w-24 sm:-left-6 sm:bottom-[9%] sm:w-44 lg:bottom-auto lg:left-[51%] lg:top-[34%] lg:w-32 xl:left-[49%] xl:top-[27%] xl:w-48"
+        />
+      </div>
+      <div className="absolute inset-0 motion-safe:animate-[practiceDrift_14s_ease-in-out_infinite_reverse]">
+        <SpeechBubble
+          tail="right"
+          dots="#8fb5ae"
+          className="-right-8 top-[43%] w-24 sm:top-[46%] sm:w-44 lg:right-auto lg:left-[54%] lg:top-[60%] lg:w-28 xl:left-[52%] xl:top-[57%] xl:w-40"
+        />
+      </div>
+    </div>
   );
 }
