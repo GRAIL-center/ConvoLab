@@ -123,6 +123,14 @@ docs/
 └── plans/       # Implementation phases
 ```
 
+### Where to look
+
+- **App UI:** `packages/app/src`. Public pages live in `src/pages` (`PracticeLanding`, `Study`, `Conversation`); admin screens live in `src/pages/admin` and `src/pages/research`.
+- **API procedures:** `packages/api/src/trpc/routers`. `publicProcedure` is open, `protectedProcedure` requires a signed-in user, and `staffProcedure` / `adminProcedure` check the role on the server.
+- **Who can open a conversation:** `packages/api/src/ws/handler.ts` allows the socket only when `session.userId` matches the cookie or bearer user. A React route is not authorization; hiding `/admin` in the client does not protect the data.
+- **How queries run:** `packages/database/index.ts` turns Prisma-shaped `where` objects into Firestore filters. User text is a value in those filters, not a query string. There is no SQL database.
+- **Survey webhook:** `functions/index.js` accepts Qualtrics posts only when the `x-webhook-secret` header matches `QUALTRICS_WEBHOOK_SECRET`.
+
 ### Testing
 
 Tests run against an in-memory `FakeFirestore` double—never against a real Firestore project:

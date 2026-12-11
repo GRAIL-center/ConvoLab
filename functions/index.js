@@ -21,11 +21,11 @@ admin.initializeApp();
  * secret is loud (every request 401s) instead of silently wide open — the
  * failure mode this endpoint shipped with until 13 Aug 2026.
  *
- * Accepts the secret as either the `x-webhook-secret` header (Qualtrics
- * Workflows "Web Service" task supports custom headers — prefer this) or a
- * `?secret=` query parameter (fallback for trigger types that only expose a
- * configurable URL). Comparison is constant-time so response latency cannot
- * be used to guess the secret byte by byte.
+ * Accepts the secret as the `x-webhook-secret` header (Qualtrics
+ * Workflows "Web Service" task supports custom headers). A query-string
+ * secret is ignored: it would be copied into access logs, browser history,
+ * and Referer headers. Comparison is constant-time so response latency
+ * cannot be used to guess the secret byte by byte.
  *
  * @param {Object} req The incoming request.
  * @return {boolean} True if the request carries the shared secret.
@@ -34,7 +34,7 @@ function isAuthorizedQualtricsRequest(req) {
   const expected = process.env.QUALTRICS_WEBHOOK_SECRET;
   if (!expected) return false;
 
-  const provided = req.get("x-webhook-secret") || req.query.secret || "";
+  const provided = req.get("x-webhook-secret") || "";
   const expectedBuf = Buffer.from(expected);
   const providedBuf = Buffer.from(String(provided));
   if (expectedBuf.length !== providedBuf.length) return false;
@@ -59,9 +59,6 @@ exports.qualtricsWebhook = functions.https.onRequest(async (req, res) => {
 
     const data = req.body;
 
-    // Optional: log raw payload for debugging
-    console.log("Qualtrics payload:", data);
-
     const db = admin.firestore();
 
     await db.collection("surveyResponses").add({
@@ -70,6 +67,7 @@ exports.qualtricsWebhook = functions.https.onRequest(async (req, res) => {
       source: "qualtrics",
     });
 
+    console.log("qualtricsWebhook: stored survey response");
     return res.status(200).send("Saved to Firestore");
   } catch (err) {
     console.error(err);

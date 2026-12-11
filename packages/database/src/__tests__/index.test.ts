@@ -417,3 +417,49 @@ describe('deleteMany / updateMany — Firestore batch limit', () => {
     batchSpy.mockRestore();
   });
 });
+
+describe('user text is data, never a query', () => {
+  const payload = `' OR 1=1 -- <script>alert(1)</script>`;
+
+  it('matches only the document whose token or content equals the payload', async () => {
+    await prisma.invitation.create({ data: { id: 'inv-safe', token: 'legit-token', label: 'ok' } });
+    await prisma.invitation.create({
+      data: { id: 'inv-payload', token: payload, label: 'injected' },
+    });
+    await prisma.message.create({
+      data: { id: 'm-plain', sessionId: 's1', role: 'user', content: 'hello' },
+    });
+    await prisma.message.create({
+      data: { id: 'm-payload', sessionId: 's1', role: 'user', content: payload },
+    });
+
+    const byToken = await prisma.invitation.findUnique({ where: { token: payload } as any });
+    expect(byToken?.id).toBe('inv-payload');
+
+    const invitations = await prisma.invitation.findMany({ where: { token: payload } });
+    expect(invitations.map((row: { id: string }) => row.id)).toEqual(['inv-payload']);
+
+    const legit = await prisma.invitation.findUnique({ where: { token: 'legit-token' } as any });
+    expect(legit?.id).toBe('inv-safe');
+
+    const messages = await prisma.message.findMany({ where: { content: payload } });
+    expect(messages.map((row: { id: string }) => row.id)).toEqual(['m-payload']);
+  });
+
+  it('does not treat the payload as a field name or a where operator', async () => {
+    await prisma.invitation.create({
+      data: { id: 'inv-payload', token: payload, label: 'injected' },
+    });
+
+    const asFieldName = await prisma.invitation.findMany({
+      where: { [payload]: payload } as any,
+    });
+    expect(asFieldName).toEqual([]);
+
+    await expect(
+      prisma.invitation.findMany({
+        where: { token: { [payload]: 'legit-token' } } as any,
+      })
+    ).rejects.toThrow(/unsupported where operator/i);
+  });
+});

@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-
 import type { AppRouter } from './api/trpc';
 import { TRPCProvider } from './api/trpc';
 import { FeedbackButton } from './components/FeedbackButton';
+import { SiteBanner } from './components/SiteBanner';
 import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
 import { AdminLayout } from './layouts/AdminLayout';
@@ -135,10 +136,9 @@ export function App() {
               element={
                 <div className="min-h-screen bg-[#F5F5F4] dark:bg-[#1A1A1A]">
                   {siteBanner && (
-                    <div
+                    <SiteBanner
+                      text={siteBanner}
                       className="bg-amber-300 px-4 py-2 text-center text-sm font-medium text-black [&_a]:underline [&_a]:hover:text-amber-700"
-                      // biome-ignore lint/security/noDangerouslySetInnerHtml: Admin-controlled content only
-                      dangerouslySetInnerHTML={{ __html: siteBanner }}
                     />
                   )}
                   <header
