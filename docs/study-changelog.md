@@ -20,6 +20,15 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-11: study contact line under the reply box (code; not yet live)
+
+- **Why.** The Harvard IRB (IRB26-1439) asked how participants reach the research team. Hanna, 11 Dec: participants should see how to contact her while they are in the app, not only in the consent script and debrief.
+- **What changed** (`packages/app/src/pages/Conversation.tsx`): in study sessions only, a small line under the "Enter to send" hint reads "Questions about the study? Email Hanna Sistek at hsistek@fas.harvard.edu", with the address as a mailto link. The address comes from the same constant the About section uses. Regular-app sessions are unchanged.
+- **Expected effect.** None on the conversation itself. Both arms see the identical line, so it does not differ by condition.
+- **Sessions affected.** Study sessions loaded after the revision carrying this change starts serving (page code, so sessions in flight see it on their next page load). Both arms, identical.
+
+---
+
 ## 2026-12-01: partners ease off if the participant seems genuinely distressed (live 2026-12-04 ~22:25 UTC, revision `convolab-api-00162-8sx`; prompts reconciled 22:24:40 UTC)
 
 - **Why.** Hanna, 1 Dec: no partner prompt said what to do if a participant is genuinely hurt or upset rather than just arguing (found while reviewing the Angry Uncle persona, #272).

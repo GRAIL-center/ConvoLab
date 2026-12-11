@@ -19,6 +19,7 @@ import { FeedbackButton } from '../components/FeedbackButton';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { placeholderCopy } from './practice/placeholderCopy';
 
 // Inline SVG Icons
 const ArrowLeftIcon = () => (
@@ -102,6 +103,9 @@ function FullScreenMessage({
 // the isStudySession guard where they render). They have to OPEN a
 // conversation, so each is a question a person could ask in the first ten
 // seconds, about any topic. Hanna, 2 Oct 2026.
+// One source for Hanna's contact address: the same one the About section shows.
+const STUDY_CONTACT_EMAIL = placeholderCopy.contactEmail;
+
 const OPENING_PROMPTS = [
   'What are your thoughts on the current administration?',
   'What political issue worries you most these days?',
@@ -757,6 +761,20 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               <p className="pt-3 text-center text-xs text-[#8c877d] dark:text-[#77736b]">
                 Enter to send · goes to {shortName}
               </p>
+              {/* Study sessions only, identical in both arms: the Harvard IRB
+                  (IRB26-1439) asked how participants reach the research team,
+                  so the contact stays on screen for the whole conversation. */}
+              {isStudySession && (
+                <p className="pointer-events-auto pt-1 text-center text-xs text-[#8c877d] dark:text-[#77736b]">
+                  Questions about the study? Email Hanna Sistek at{' '}
+                  <a
+                    href={`mailto:${STUDY_CONTACT_EMAIL}`}
+                    className="underline underline-offset-2 hover:text-[#5f5a51] dark:hover:text-[#aaa59b]"
+                  >
+                    {STUDY_CONTACT_EMAIL}
+                  </a>
+                </p>
+              )}
             </div>
           </div>
 
