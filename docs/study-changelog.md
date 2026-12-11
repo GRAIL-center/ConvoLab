@@ -20,11 +20,21 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-12-11: study contact line under the reply box (code; not yet live)
+## 2026-12-11: study contact line moved to a slim page footer, bottom right (code; not yet live)
+
+- **Why.** Hanna, 11 Dec: the line under the reply box was more prominent than needed; less prominent, bottom right of the page.
+- **What changed** (`packages/app/src/pages/Conversation.tsx`): same wording and mailto link, now in a slim footer across the bottom of the page, right-aligned, 11 px, lighter grey. It no longer sits under the reply box. Study sessions only; regular-app sessions still have no such line.
+- **Expected effect.** None on the conversation. The footer is the same in both arms and covers nothing (the coach panel's input stays above it).
+- **Sessions affected.** Study sessions loaded after the revision carrying this change starts serving. Sessions between 2026-12-11 17:42 UTC and then saw the line under the reply box instead. Both arms, identical.
+
+---
+
+## 2026-12-11 17:42: study contact line under the reply box (code)
 
 - **Why.** The Harvard IRB (IRB26-1439) asked how participants reach the research team. Hanna, 11 Dec: participants should see how to contact her while they are in the app, not only in the consent script and debrief.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): in study sessions only, a small line under the "Enter to send" hint reads "Questions about the study? Email Hanna Sistek at hsistek@fas.harvard.edu", with the address as a mailto link. The address comes from the same constant the About section uses. Regular-app sessions are unchanged.
 - **Expected effect.** None on the conversation itself. Both arms see the identical line, so it does not differ by condition.
+- **Live.** Revision `convolab-api-00164-dsj` (54ea222, PR #310), 100% traffic from 2026-12-11 17:42 UTC. Test sessions to exclude: pid `DEPLOYCHECK-11DEC` (szoWBkmTISHMKKe0K3bX, no message sent) and pid `HANNACHECK-11DEC` if present.
 - **Sessions affected.** Study sessions loaded after the revision carrying this change starts serving (page code, so sessions in flight see it on their next page load). Both arms, identical.
 
 ---

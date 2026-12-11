@@ -761,20 +761,6 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               <p className="pt-3 text-center text-xs text-[#8c877d] dark:text-[#77736b]">
                 Enter to send · goes to {shortName}
               </p>
-              {/* Study sessions only, identical in both arms: the Harvard IRB
-                  (IRB26-1439) asked how participants reach the research team,
-                  so the contact stays on screen for the whole conversation. */}
-              {isStudySession && (
-                <p className="pointer-events-auto pt-1 text-center text-xs text-[#8c877d] dark:text-[#77736b]">
-                  Questions about the study? Email Hanna Sistek at{' '}
-                  <a
-                    href={`mailto:${STUDY_CONTACT_EMAIL}`}
-                    className="underline underline-offset-2 hover:text-[#5f5a51] dark:hover:text-[#aaa59b]"
-                  >
-                    {STUDY_CONTACT_EMAIL}
-                  </a>
-                </p>
-              )}
             </div>
           </div>
 
@@ -814,6 +800,21 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </aside>
         )}
       </div>
+      {/* Study sessions only, identical in both arms: the Harvard IRB
+          (IRB26-1439) asked how participants reach the research team, so the
+          contact stays on screen for the whole conversation. A slim page
+          footer, right-aligned, so it never covers the coach panel's input. */}
+      {isStudySession && (
+        <footer className="hidden shrink-0 px-4 pt-0.5 pb-1.5 text-right text-[11px] text-[#9a958b] md:block dark:text-[#6c685f]">
+          Questions about the study? Email Hanna Sistek at{' '}
+          <a
+            href={`mailto:${STUDY_CONTACT_EMAIL}`}
+            className="underline underline-offset-2 hover:text-[#5f5a51] dark:hover:text-[#aaa59b]"
+          >
+            {STUDY_CONTACT_EMAIL}
+          </a>
+        </footer>
+      )}
       {scenario && (
         <ConversationTour
           ready
