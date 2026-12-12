@@ -5,8 +5,16 @@ starts. reCAPTCHA does not work inside the installed app. So the app uses
 **Firebase App Check** instead. The phone itself vouches that the request comes
 from our real app: **App Attest** on iPhone, **Play Integrity** on Android.
 
-**Status (2 Dec 2026).** Part 1 (the console steps) is done for both phones.
-Still to do: the native wiring in Part 2, and the debug tokens (step 7).
+**Status (11 Dec 2026).** Part 1 (the console steps) is done for both phones.
+The server check is live in production since 11 Dec (#286, revision
+`convolab-api-00166-qpw`). Part 2 (the native wiring) is in #301.
+
+- **Android: done and tested.** A guest conversation on the emulator, using a
+  registered debug token, started and ran on 11 Dec, 8:51 pm ET, with no
+  `app_check_rejected` in the API logs.
+- **iPhone: wired up, not yet tested.** Still to do: run it in the simulator
+  with `VITE_APP_CHECK_DEBUG=1`, register that debug token (step 7), and test a
+  guest start.
 
 - **Both:** the App Check API is on for `convolab-490517`. Nothing is enforced
   in Firebase.
@@ -14,14 +22,15 @@ Still to do: the native wiring in Part 2, and the debug tokens (step 7).
   (`1:633459139926:ios:dd786326684746538a22f7`, bundle id
   `edu.harvard.ethics.convolab`, Apple Team ID `UHX83HR959`). App Attest is
   registered for it. `GoogleService-Info.plist` is committed at
-  `packages/app/ios/App/App/` (not yet added to the App target in Xcode).
+  `packages/app/ios/App/App/` and added to the App target in Xcode (#301).
 - **Android:** registered in Firebase as "ConvoLab Android"
   (`1:633459139926:android:47ed8e7804324ba08a22f7`, package
   `edu.harvard.ethics.convolab`), with the SHA-256 of the Play app signing key
   (`47:47:75:A5:A6:26:27:8A:58:FA:76:90:9D:9C:42:71:46:63:D4:B5:2D:75:D9:19:5E:F0:1F:66:7B:8D:9A:CA`).
   Play Integrity is registered for it, and Play Console is linked to the Cloud
-  project. `google-services.json` is downloaded but not committed yet; it goes
-  in with the Part 2 PR. The first Play build came from #299.
+  project. `google-services.json` is committed at `packages/app/android/app/`
+  (#301). The first Play build came from #299. An emulator debug token is
+  registered (Anuj's emulator; delete it when that emulator goes).
 
 How it works:
 
@@ -141,12 +150,13 @@ instead.
 
 ## Part 2: wiring the native projects (developer)
 
-This PR adds the plugin `@capacitor-firebase/app-check` and the JavaScript
-side, but keeps the native side switched off. `capacitor.config.ts` has
-`includePlugins: []`, so `cap sync` (and `pnpm app:build`) leaves `ios/` and
-`android/` untouched.
+**Done in #301:** `capacitor.config.ts` now has
+`includePlugins: ['@capacitor-firebase/app-check']`, both config files are
+committed, and the iOS steps below (entitlements, AppDelegate) are in. The steps
+are kept as a record and for setting up from scratch.
 
-Why: without `GoogleService-Info.plist`, the iOS app crashes the moment it asks
+#286 added the plugin `@capacitor-firebase/app-check` and the JavaScript side
+with the native side switched off (`includePlugins: []`). Why it was off: without `GoogleService-Info.plist`, the iOS app crashes the moment it asks
 for a token. (The plugin skips `FirebaseApp.configure()` when the file is
 missing, and Firebase then raises an exception.) Android logs an error and
 leaves the plugin out, without crashing. The iOS build would also pull in the
@@ -210,6 +220,22 @@ Do all of these in one PR, once the config files exist.
    conversation should start. In the API logs there should be no
    `app_check_rejected` line.
 
+### Building on Windows
+
+From Anuj's Android setup, 11 Dec 2026:
+
+- `pnpm app:build` fails under the default `cmd` shell because of the
+  `VAR=value` syntax. Use
+  `pnpm -F @workspace/app --config.shell-emulator=true app:build`, or run it
+  from Git Bash.
+- The iOS part of `cap sync` then fails with `EPERM` when it creates the Swift
+  Package Manager symlink. Android is not affected. Turn on Windows Developer
+  Mode (which allows symlinks), or ignore the iOS step.
+- `cap sync` writes a shorter pnpm store path into
+  `android/capacitor.settings.gradle`, because pnpm shortens folder names on
+  Windows. The local build needs it, but it breaks Mac builds. **Do not commit
+  that change.**
+
 ## Server settings
 
 | Setting | Where | Notes |
@@ -226,7 +252,7 @@ and fails closed on every error.
 
 ## Timing
 
-Once the server part is deployed, guests in the app can start a conversation
+The server part has been deployed since 11 Dec 2026. Guests in the app can start a conversation
 only after Parts 1 and 2 are done and a new app build is installed. Signed-in
 accounts and the website are not affected. Deploy outside pilot hours.
 
