@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AboutSection } from './AboutSection';
 import { Benefits } from './Benefits';
 import { FaqSection } from './FaqSection';
@@ -157,7 +158,14 @@ export function PracticeMarketing({
             <img src="/convolab-logo.svg" alt="" className="h-5 w-5" />
             <span className="text-sm font-semibold">ConvoLab</span>
           </div>
-          <p className={`${serif} text-[0.95rem] italic ${muted}`}>{placeholderCopy.purdueLine}</p>
+          <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-6">
+            <p className={`${serif} text-[0.95rem] italic ${muted}`}>
+              {placeholderCopy.purdueLine}
+            </p>
+            <Link to="/privacy" className={`text-sm font-medium ${muted} ${textLink}`}>
+              Privacy policy
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

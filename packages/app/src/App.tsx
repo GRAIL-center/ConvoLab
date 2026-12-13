@@ -19,6 +19,7 @@ import { Home } from './pages/Home';
 import { Invite } from './pages/Invite';
 import { PilotLanding } from './pages/PilotLanding';
 import { PracticeLanding } from './pages/PracticeLanding';
+import { PrivacyPolicy } from './pages/privacy/PrivacyPolicy';
 import { InvitationDetail } from './pages/research/InvitationDetail';
 import { InvitationList } from './pages/research/InvitationList';
 import { ObserveSession } from './pages/research/ObserveSession';
@@ -103,6 +104,7 @@ export function App() {
                 is no signup distinct from signing in, so send it home. */}
             <Route path="/signup" element={<Navigate to="/" replace />} />
             <Route path="/study" element={<Study />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
 
             {/* Admin area with sidebar layout */}
             <Route path="/admin" element={<AdminLayout />}>

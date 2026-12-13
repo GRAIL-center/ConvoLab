@@ -8,6 +8,7 @@ import { apiUrl } from '../lib/apiUrl';
 import { isNativeApp, setAuthToken } from '../lib/authToken';
 import { PersonaPicker, type PracticeScenario } from './practice/PersonaPicker';
 import { PracticeMarketing } from './practice/PracticeMarketing';
+import { useLandingFonts } from './practice/useLandingFonts';
 
 const PREVIEW_SCENARIOS: PracticeScenario[] = [
   {
@@ -52,28 +53,6 @@ const PENDING_SCENARIO_KEY = 'practicePendingScenarioId';
 
 function isPreviewScenario(scenario: PracticeScenario | null): boolean {
   return !scenario || String(scenario.id).startsWith('preview-');
-}
-
-function useLandingFonts() {
-  useEffect(() => {
-    const preconnect1 = document.createElement('link');
-    preconnect1.rel = 'preconnect';
-    preconnect1.href = 'https://fonts.googleapis.com';
-    const preconnect2 = document.createElement('link');
-    preconnect2.rel = 'preconnect';
-    preconnect2.href = 'https://fonts.gstatic.com';
-    preconnect2.crossOrigin = 'anonymous';
-    const stylesheet = document.createElement('link');
-    stylesheet.rel = 'stylesheet';
-    stylesheet.href =
-      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap';
-    document.head.append(preconnect1, preconnect2, stylesheet);
-    return () => {
-      preconnect1.remove();
-      preconnect2.remove();
-      stylesheet.remove();
-    };
-  }, []);
 }
 
 export function PracticeLanding() {
