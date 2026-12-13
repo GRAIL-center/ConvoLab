@@ -26,9 +26,12 @@ The server check is live in production since 11 Dec (#286, revision
 - **Android:** registered in Firebase as "ConvoLab Android"
   (`1:633459139926:android:47ed8e7804324ba08a22f7`, package
   `edu.harvard.ethics.convolab`), with the SHA-256 of the Play app signing key
-  (`47:47:75:A5:A6:26:27:8A:58:FA:76:90:9D:9C:42:71:46:63:D4:B5:2D:75:D9:19:5E:F0:1F:66:7B:8D:9A:CA`).
-  Play Integrity is registered for it, and Play Console is linked to the Cloud
-  project. `google-services.json` is committed at `packages/app/android/app/`
+  (`D8:5B:9E:F6:41:92:CA:85:DB:A3:73:D2:71:F4:8C:1C:E3:DF:BB:6B:3E:D3:51:C7:BE:E8:27:F6:DD:EE:28:46`,
+  read from a Play-installed APK on 12 Dec 2026). An earlier fingerprint,
+  `47:47:75:A5…9A:CA`, is also registered but is not the key Play signs with:
+  with only that one, Play builds got `403 App attestation failed`. Play
+  Integrity is registered for it, and Play Console is linked to the Cloud
+  project. Play build 1.0 (2) passed a guest conversation on 12 Dec 2026. `google-services.json` is committed at `packages/app/android/app/`
   (#301). The first Play build came from #299. An emulator debug token is
   registered (Anuj's emulator; delete it when that emulator goes).
 
@@ -92,6 +95,18 @@ Firebase console > Project settings > General > Add app > Android.
   key** tab > "App signing key certificate". (Not the upload key: Google
   re-signs the app with the app signing key. Not the post-quantum key either.)
   The fingerprint is public, not a secret.
+- **Check it on a real install.** The Play Console page can point you at the
+  wrong certificate. Install the app from Play (internal testing is fine) on a
+  phone with USB debugging on, then:
+  ```bash
+  adb shell dumpsys package edu.harvard.ethics.convolab | grep installer   # expect com.android.vending
+  adb pull "$(adb shell pm path edu.harvard.ethics.convolab | head -1 | cut -d: -f2)" base.apk
+  apksigner verify --print-certs base.apk   # SHA-256 digest = the fingerprint to register
+  ```
+  If it differs, add it as another fingerprint (Project settings > Your apps >
+  Add fingerprint, or `firebase apps:android:sha:create <appId> <sha>`).
+  Symptom of a wrong fingerprint: Logcat shows `FirebaseAppCheck ... 403 App
+  attestation failed`, and the API logs `app_check_rejected` / `missing-token`.
 - Download **`google-services.json`**.
 
 ### 4. Register the App Check providers
