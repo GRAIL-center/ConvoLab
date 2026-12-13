@@ -166,6 +166,27 @@ export const placeholderCopy = {
       link: { label: 'Rohan on LinkedIn', url: 'https://www.linkedin.com/in/rohan-sunchu/' },
     },
     {
+      initials: 'RD',
+      name: 'Renu Dommeti',
+      role: 'Research assistant',
+      photo: '/team/renu-dommeti.jpg',
+      // Renu's own wording, 4 Dec 2026 ("ConvoLabs" -> "ConvoLab").
+      bio: 'Renu Dommeti is a Harvard undergraduate studying Government with an interest in the intersection of civic discourse and public policy. She is passionate about exploring how artificial intelligence can facilitate productive conversations across political differences. At ConvoLab, she contributes to research on cross-partisan dialogue and the development of AI personas.',
+      link: { label: 'Renu on LinkedIn', url: 'https://www.linkedin.com/in/renu-dommeti/' },
+    },
+    {
+      initials: 'FF',
+      name: 'Frankie Fox',
+      role: 'Research assistant',
+      photo: '/team/frankie-fox.jpg',
+      // Frankie's own wording, 8 Dec 2026.
+      bio: 'Frankie is a Harvard College student from London studying Social Studies, with a secondary in Mind, Brain, and Behavior. Drawn to civic dialogue, she led visual and verbal communication workshops for students in the UK and South Africa. She also interned at Search for Common Ground, supporting digital peacebuilding, including a project on deliberative friction in AI for conflict settings. Her interests center on preserving human agency, authorship and debate today, particularly how AI shapes affective experience.',
+      link: {
+        label: 'Frankie on LinkedIn',
+        url: 'https://www.linkedin.com/in/frankie-fox-aa7241336/',
+      },
+    },
+    {
       initials: 'AR',
       name: 'Abbey Ripstra',
       role: 'Design researcher (consulting)',

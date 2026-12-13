@@ -19,6 +19,7 @@ import { FeedbackButton } from '../components/FeedbackButton';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { placeholderCopy } from './practice/placeholderCopy';
 
 // Inline SVG Icons
 const ArrowLeftIcon = () => (
@@ -102,6 +103,9 @@ function FullScreenMessage({
 // the isStudySession guard where they render). They have to OPEN a
 // conversation, so each is a question a person could ask in the first ten
 // seconds, about any topic. Hanna, 2 Oct 2026.
+// One source for Hanna's contact address: the same one the About section shows.
+const STUDY_CONTACT_EMAIL = placeholderCopy.contactEmail;
+
 const OPENING_PROMPTS = [
   'What are your thoughts on the current administration?',
   'What political issue worries you most these days?',
@@ -327,7 +331,11 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const hardStopped = !!study && elapsedSeconds >= study.hardStopSeconds;
   const showWrapSoon =
     !!study && !hardStopped && elapsedSeconds >= Math.max(0, study.hardStopSeconds - 90);
-  const showCanFinishNotice = pastSoftCap && !showWrapSoon && !hardStopped;
+  // Both are required (Hanna, 24 Nov 2026): six replies alone can take under
+  // three minutes when the replies are short, and the pilot wants at least
+  // eight minutes in the conversation.
+  const studyFinishUnlocked = canFinishStudy && pastSoftCap;
+  const showCanFinishNotice = studyFinishUnlocked && !showWrapSoon && !hardStopped;
 
   // isAsideStreaming is part of this: while the coach answers a private
   // question the server holds a single processing lock and rejects a spoken
@@ -431,9 +439,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
 
   const lappRailWidth = railsVisible ? 'xl:w-[335px]' : 'xl:w-0';
   const coachRailWidth = railsVisible && coachEnabled ? 'lg:w-[360px] xl:w-[420px]' : 'lg:w-0';
-  // Either enough turns or enough time is sufficient: a slow participant who has
-  // not reached the turn minimum by the soft cap can still choose to finish.
-  const surveyUnlocked = !isStudySession || canFinishStudy || pastSoftCap;
+  // Enough turns AND enough time. A participant who has not reached the turn
+  // minimum keeps the button locked until they do, or until the hard stop ends
+  // the conversation; "End conversation early" stays available throughout.
+  const surveyUnlocked = !isStudySession || studyFinishUnlocked;
 
   return (
     <div
@@ -690,8 +699,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     className="rounded-xl border border-[#d8d3c8] px-5 py-2 text-sm font-medium text-[#6a655c] transition-colors hover:bg-[#eeeae1] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#34312c] dark:text-[#9d9890] dark:hover:bg-[#22211d]"
                   >
                     {surveyUnlocked
-                      ? 'Done talking? Go to final survey'
-                      : 'Final survey opens after a few more replies'}
+                      ? 'Keep chatting or continue to final survey'
+                      : canFinishStudy
+                        ? 'Final survey opens a little later'
+                        : 'Final survey opens after a few more replies'}
                   </button>
                 )}
               </div>
@@ -789,6 +800,21 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </aside>
         )}
       </div>
+      {/* Study sessions only, identical in both arms: the Harvard IRB
+          (IRB26-1439) asked how participants reach the research team, so the
+          contact stays on screen for the whole conversation. A slim page
+          footer, right-aligned, so it never covers the coach panel's input. */}
+      {isStudySession && (
+        <footer className="hidden shrink-0 px-4 pt-0.5 pb-1.5 text-right text-[11px] text-[#9a958b] md:block dark:text-[#6c685f]">
+          Questions about the study? Email Hanna Sistek at{' '}
+          <a
+            href={`mailto:${STUDY_CONTACT_EMAIL}`}
+            className="underline underline-offset-2 hover:text-[#5f5a51] dark:hover:text-[#aaa59b]"
+          >
+            {STUDY_CONTACT_EMAIL}
+          </a>
+        </footer>
+      )}
       {scenario && (
         <ConversationTour
           ready
