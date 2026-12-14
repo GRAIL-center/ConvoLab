@@ -124,7 +124,7 @@ export const privacyPolicy: PolicySection[] = [
       {
         kind: 'p',
         content: [
-          'We keep your conversations until you delete your account or ask us to delete them. Conversations that have already been included in a research analysis, in a form that no longer identifies you, cannot be removed from that analysis. Server logs, which can include your IP address and browser type, are kept by Google Cloud for 30 days, its default for these logs.',
+          'We keep your conversations until you delete your account or ask us to delete them. If you took part in a research study, conversations that have already been included in its analysis, in a form that no longer identifies you, cannot be removed from that analysis. Server logs, which can include your IP address and browser type, are kept by Google Cloud for 30 days, its default for these logs.',
         ],
       },
     ],
