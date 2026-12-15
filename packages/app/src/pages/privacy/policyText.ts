@@ -13,7 +13,7 @@
 import { placeholderCopy } from '../practice/placeholderCopy';
 
 /** Set to the day this version goes live, e.g. '14 December 2026'. */
-export const PRIVACY_POLICY_LAST_UPDATED = '[date of publication]';
+export const PRIVACY_POLICY_LAST_UPDATED = '15 December 2026';
 
 export const CONTACT_EMAIL = placeholderCopy.contactEmail;
 
