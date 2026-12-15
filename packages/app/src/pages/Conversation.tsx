@@ -19,6 +19,7 @@ import { FeedbackButton } from '../components/FeedbackButton';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { getShortName } from './partnerShortName';
 import { placeholderCopy } from './practice/placeholderCopy';
 
 // Inline SVG Icons
@@ -111,18 +112,6 @@ const OPENING_PROMPTS = [
   'What political issue worries you most these days?',
   'Has anything in the news lately really gotten under your skin?',
 ];
-
-// "Angry Uncle at Thanksgiving" → "Angry Uncle"
-function getShortName(
-  scenario: { name?: string; partnerPersona?: string } | null | undefined
-): string {
-  if (!scenario) return 'Partner';
-  if (scenario.name) {
-    const beforeAt = scenario.name.split(/\s+at\s+/i)[0].trim();
-    if (beforeAt) return beforeAt;
-  }
-  return scenario.partnerPersona?.split(' ').slice(0, 3).join(' ') ?? 'Partner';
-}
 
 export function Conversation() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -620,7 +609,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 }`}
               >
                 <div className="w-full max-w-3xl text-center md:-translate-y-12 md:pb-52">
-                  <h2 className="font-serif text-4xl text-[#2e2b25] dark:text-[#f2efe7]">
+                  <h2 className="font-serif text-3xl text-[#2e2b25] md:text-4xl dark:text-[#f2efe7]">
                     {scenario?.intro
                       ? scenario.intro.heading
                       : `${shortName} is ready when you are.`}
