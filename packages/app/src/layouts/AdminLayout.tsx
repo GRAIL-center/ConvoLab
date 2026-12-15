@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { AdminSidebar } from '../components/AdminSidebar';
+import { SiteBanner } from '../components/SiteBanner';
 import { UserMenu } from '../components/UserMenu';
 
 const siteBanner = import.meta.env.VITE_SITE_BANNER as string | undefined;
@@ -29,10 +30,9 @@ export function AdminLayout() {
     <div className="flex h-dvh flex-col bg-gray-100">
       {/* Site banner */}
       {siteBanner && (
-        <div
+        <SiteBanner
+          text={siteBanner}
           className="bg-amber-300 px-4 py-2 text-center text-sm font-medium text-black [&_a]:underline [&_a]:hover:text-amber-700"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: admin-controlled env var
-          dangerouslySetInnerHTML={{ __html: siteBanner }}
         />
       )}
 
