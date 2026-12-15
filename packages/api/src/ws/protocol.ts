@@ -48,6 +48,8 @@ export interface ScenarioInfo {
   description: string;
   partnerPersona: string;
   isCustom?: boolean;
+  /** Starter chips for the empty chat; absent = the app's generic list. */
+  openingPrompts?: string[];
   /** Scene-setting text for the empty conversation; absent for scenarios without a partisan partner. */
   intro?: ConversationIntro;
 }

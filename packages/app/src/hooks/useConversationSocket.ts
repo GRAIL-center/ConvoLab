@@ -19,6 +19,8 @@ export interface ScenarioInfo {
 	name: string;
 	description: string;
 	partnerPersona: string;
+	/** Starter chips for the empty chat; absent = the generic OPENING_PROMPTS. */
+	openingPrompts?: string[];
 	/** Scene-setting text for the empty conversation; absent for non-partisan scenarios. */
 	intro?: { heading: string; body: string };
 }

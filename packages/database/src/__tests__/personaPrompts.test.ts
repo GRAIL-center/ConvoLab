@@ -304,3 +304,25 @@ describe('renamePersona', () => {
     ).toThrow(/still present/);
   });
 });
+
+describe('conversation starters', () => {
+  it('gives Rick and Jordan three scene-setting starters each', async () => {
+    const calls = await captureScenarios();
+    for (const slug of ['angry-uncle-thanksgiving', 'difficult-coworker']) {
+      const [match] = calls.filter((args) => args.where.slug === slug);
+      expect(match.create.openingPrompts).toHaveLength(3);
+      for (const prompt of match.create.openingPrompts) {
+        expect(prompt.length).toBeLessThanOrEqual(80);
+        expect(prompt).not.toMatch(/[–—]/);
+      }
+    }
+  });
+
+  it('leaves the study personas on the generic starters', async () => {
+    const calls = await captureScenarios();
+    for (const persona of personas) {
+      const [match] = calls.filter((args) => args.where.slug === persona.slug);
+      expect(match.create.openingPrompts).toBeUndefined();
+    }
+  });
+});

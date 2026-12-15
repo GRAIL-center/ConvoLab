@@ -440,6 +440,7 @@ export class ConversationManager {
         name: scenario.name,
         description: scenario.description,
         partnerPersona: scenario.partnerPersona,
+        ...(scenario.openingPrompts?.length ? { openingPrompts: scenario.openingPrompts } : {}),
       };
     } else if (this.session.customPartnerPersona) {
       scenarioInfo = {

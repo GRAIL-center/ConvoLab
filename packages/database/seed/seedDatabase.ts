@@ -317,6 +317,11 @@ const SCENARIOS = [
     description:
       'Practice navigating political disagreements with a family member during a holiday dinner.',
     partnerPersona: 'Richard "Rick" Miller',
+    openingPrompts: [
+      'Hi Uncle Rick! How have you been?',
+      'So, Uncle Rick, what do you make of everything in the news lately?',
+      "Pass the potatoes? And what's got you worked up this year?",
+    ],
     partnerSystemPrompt: ANGRY_UNCLE_PROMPT,
     coachSystemPrompt: ANGRY_UNCLE_COACH_PROMPT,
   },
@@ -330,6 +335,11 @@ const SCENARIOS = [
     description:
       'Practice talking politics with a coworker who argues the other side of whatever you say.',
     partnerPersona: 'Jordan Hale',
+    openingPrompts: [
+      'Morning, Jordan. Did you catch the news today?',
+      'I heard you arguing about something in here yesterday. What was that about?',
+      'Can I ask you something political without it turning into a debate?',
+    ],
     partnerSystemPrompt: DIFFICULT_COWORKER_PROMPT,
     coachSystemPrompt: GENERIC_DEBATE_COACH_PROMPT,
   },

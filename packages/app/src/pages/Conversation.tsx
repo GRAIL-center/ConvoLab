@@ -731,7 +731,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     composerDocked ? 'hidden' : 'pointer-events-auto opacity-100'
                   }`}
                 >
-                  {OPENING_PROMPTS.map((prompt) => (
+                  {(scenario?.openingPrompts?.length
+                    ? scenario.openingPrompts
+                    : OPENING_PROMPTS
+                  ).map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
