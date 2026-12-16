@@ -1,10 +1,12 @@
-import { type FormEvent, type KeyboardEvent, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 interface MobileMessageInputProps {
   onSendPartner: (content: string) => void;
   partnerName: string;
   disabled: boolean;
   onInputChange?: (value: string) => void;
+  /** A starter chip the person tapped: fills the box (editable) and focuses it. */
+  prefill?: { text: string; key: number };
 }
 
 /**
@@ -21,8 +23,16 @@ export function MobileMessageInput({
   partnerName,
   disabled,
   onInputChange,
+  prefill,
 }: MobileMessageInputProps) {
   const [content, setContent] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setContent(prefill.text);
+    textareaRef.current?.focus();
+  }, [prefill]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -43,6 +53,7 @@ export function MobileMessageInput({
     <div className="border-t border-[#ddd8cc] bg-[#fbfaf6] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-[#2b2925] dark:bg-[#151513]">
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
         <textarea
+          ref={textareaRef}
           value={content}
           onChange={(e) => {
             setContent(e.target.value);
