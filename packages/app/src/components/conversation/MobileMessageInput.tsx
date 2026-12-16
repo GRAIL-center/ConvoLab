@@ -1,4 +1,14 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+
+/** The box grows with its text up to about five lines, then scrolls. */
+const MAX_INPUT_HEIGHT_PX = 144;
 
 interface MobileMessageInputProps {
   onSendPartner: (content: string) => void;
@@ -27,6 +37,18 @@ export function MobileMessageInput({
 }: MobileMessageInputProps) {
   const [content, setContent] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Grow to fit the text (a tapped starter or a long reply), then scroll.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const border = el.offsetHeight - el.clientHeight;
+    const needed = el.scrollHeight + border;
+    el.style.height = `${Math.min(needed, MAX_INPUT_HEIGHT_PX)}px`;
+    el.style.overflowY = needed > MAX_INPUT_HEIGHT_PX ? 'auto' : 'hidden';
+  }, [content]);
 
   useEffect(() => {
     if (!prefill) return;
