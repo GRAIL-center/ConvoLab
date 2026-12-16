@@ -148,11 +148,45 @@ HOW YOU TALK:
 
 Do not ask follow-up questions.`;
 
+/** The policy's last line. It stops chatbot-style "What do you think?" endings. */
+export const NO_FOLLOW_UP_QUESTIONS_LINE = 'Do not ask follow-up questions.';
+
+/**
+ * Replaces NO_FOLLOW_UP_QUESTIONS_LINE for a partner whose way of arguing is
+ * asking pointed questions (Jordan Hale, the Difficult Coworker, #267): a
+ * flat ban would fight the persona, and the policy comes last, so it wins.
+ */
+export const CHALLENGE_QUESTIONS_LINE =
+  'Pointed questions that challenge a claim are part of how you argue, so ask them when they fit. Do not end replies with open invitations such as "what do you think?"';
+
+/**
+ * Public-app scenarios that get CHALLENGE_QUESTIONS_LINE. Never add a study
+ * scenario: every study persona must get the identical policy, because partner
+ * ideology is a randomised factor.
+ */
+export const CHALLENGE_QUESTION_SCENARIO_SLUGS: ReadonlySet<string> = new Set([
+  'difficult-coworker',
+]);
+
+/** The response policy for a scenario: PARTNER_RESPONSE_POLICY, or the variant above. */
+export function partnerResponsePolicy(scenarioSlug?: string | null): string {
+  if (!scenarioSlug || !CHALLENGE_QUESTION_SCENARIO_SLUGS.has(scenarioSlug)) {
+    return PARTNER_RESPONSE_POLICY;
+  }
+  return `${PARTNER_RESPONSE_POLICY.slice(0, -NO_FOLLOW_UP_QUESTIONS_LINE.length)}${CHALLENGE_QUESTIONS_LINE}`;
+}
+
 /**
  * The final partner system prompt: whatever the session carries (a scenario's
  * partnerSystemPrompt, or a study session's customPartnerPrompt from
  * buildStudyPrompt) with the fact context and the response-length policy last.
+ * `scenarioSlug` only matters for the public-app scenarios listed in
+ * CHALLENGE_QUESTION_SCENARIO_SLUGS.
  */
-export function buildPartnerSystemPrompt(basePrompt: string, now: Date = new Date()): string {
-  return `${basePrompt}\n\n${buildFactContext(now)}\n${PARTNER_RESPONSE_POLICY}`;
+export function buildPartnerSystemPrompt(
+  basePrompt: string,
+  now: Date = new Date(),
+  scenarioSlug?: string | null
+): string {
+  return `${basePrompt}\n\n${buildFactContext(now)}\n${partnerResponsePolicy(scenarioSlug)}`;
 }

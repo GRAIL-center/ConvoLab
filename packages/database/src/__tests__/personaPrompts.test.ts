@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ALL_PERSONA_PROMPT_FILES,
   ANGRY_UNCLE_PROMPT,
+  DIFFICULT_COWORKER_PROMPT,
   FEMALE_MAGA_PROMPT,
   FEMALE_PROGRESSIVE_PROMPT,
   MALE_MAGA_PROMPT,
@@ -110,6 +111,17 @@ describe('persona prompt text files', () => {
     expect(update).toMatchObject({
       partnerPersona: 'Richard "Rick" Miller',
       partnerSystemPrompt: ANGRY_UNCLE_PROMPT,
+    });
+  });
+
+  it('difficultCoworker.txt is what the Difficult Coworker scenario seed loads', async () => {
+    expect(DIFFICULT_COWORKER_PROMPT).toBe(read('difficultCoworker').replace(/\n$/, ''));
+    expect(DIFFICULT_COWORKER_PROMPT).toContain('You are Jordan Hale');
+    const calls = await captureScenarios();
+    const [{ update }] = calls.filter((args) => args.where.slug === 'difficult-coworker');
+    expect(update).toMatchObject({
+      partnerPersona: 'Jordan Hale',
+      partnerSystemPrompt: DIFFICULT_COWORKER_PROMPT,
     });
   });
 
@@ -290,5 +302,27 @@ describe('renamePersona', () => {
         { first: 'J', last: 'M' }
       )
     ).toThrow(/still present/);
+  });
+});
+
+describe('conversation starters', () => {
+  it('gives Rick and Jordan three scene-setting starters each', async () => {
+    const calls = await captureScenarios();
+    for (const slug of ['angry-uncle-thanksgiving', 'difficult-coworker']) {
+      const [match] = calls.filter((args) => args.where.slug === slug);
+      expect(match.create.openingPrompts).toHaveLength(3);
+      for (const prompt of match.create.openingPrompts) {
+        expect(prompt.length).toBeLessThanOrEqual(80);
+        expect(prompt).not.toMatch(/[–—]/);
+      }
+    }
+  });
+
+  it('leaves the study personas on the generic starters', async () => {
+    const calls = await captureScenarios();
+    for (const persona of personas) {
+      const [match] = calls.filter((args) => args.where.slug === persona.slug);
+      expect(match.create.openingPrompts).toBeUndefined();
+    }
   });
 });

@@ -440,6 +440,7 @@ export class ConversationManager {
         name: scenario.name,
         description: scenario.description,
         partnerPersona: scenario.partnerPersona,
+        ...(scenario.openingPrompts?.length ? { openingPrompts: scenario.openingPrompts } : {}),
       };
     } else if (this.session.customPartnerPersona) {
       scenarioInfo = {
@@ -802,7 +803,7 @@ export class ConversationManager {
     }
 
     if (role === 'partner') {
-      systemPrompt = buildPartnerSystemPrompt(systemPrompt);
+      systemPrompt = buildPartnerSystemPrompt(systemPrompt, new Date(), scenario?.slug);
     }
     if (role === 'coach') {
       systemPrompt +=

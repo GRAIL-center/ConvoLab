@@ -1,10 +1,22 @@
-import { type FormEvent, type KeyboardEvent, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+
+/** The box grows with its text up to about five lines, then scrolls. */
+const MAX_INPUT_HEIGHT_PX = 144;
 
 interface MobileMessageInputProps {
   onSendPartner: (content: string) => void;
   partnerName: string;
   disabled: boolean;
   onInputChange?: (value: string) => void;
+  /** A starter chip the person tapped: fills the box (editable) and focuses it. */
+  prefill?: { text: string; key: number };
 }
 
 /**
@@ -21,8 +33,28 @@ export function MobileMessageInput({
   partnerName,
   disabled,
   onInputChange,
+  prefill,
 }: MobileMessageInputProps) {
   const [content, setContent] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Grow to fit the text (a tapped starter or a long reply), then scroll.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const border = el.offsetHeight - el.clientHeight;
+    const needed = el.scrollHeight + border;
+    el.style.height = `${Math.min(needed, MAX_INPUT_HEIGHT_PX)}px`;
+    el.style.overflowY = needed > MAX_INPUT_HEIGHT_PX ? 'auto' : 'hidden';
+  }, [content]);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setContent(prefill.text);
+    textareaRef.current?.focus();
+  }, [prefill]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -43,6 +75,7 @@ export function MobileMessageInput({
     <div className="border-t border-[#ddd8cc] bg-[#fbfaf6] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-[#2b2925] dark:bg-[#151513]">
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
         <textarea
+          ref={textareaRef}
           value={content}
           onChange={(e) => {
             setContent(e.target.value);
