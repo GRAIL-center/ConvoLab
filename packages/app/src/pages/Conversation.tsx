@@ -16,6 +16,7 @@ import { MobileMessageInput } from '../components/conversation/MobileMessageInpu
 import { MobileSheet } from '../components/conversation/MobileSheet';
 import { ConversationTour } from '../components/conversation/tour/ConversationTour';
 import { FeedbackButton } from '../components/FeedbackButton';
+import { type SafetyCategory, SupportScreen } from '../components/interpersonal/SupportScreen';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
@@ -177,6 +178,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     quota,
     error,
     lappScores,
+    safetyPause,
+    dismissSafetyPause,
     asideMessages,
     isAsideStreaming,
     startAside,
@@ -823,6 +826,40 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       >
         <LappMetricsPanel lappScores={lappScores} variant={coachEnabled ? 'full' : 'explanation'} />
       </MobileSheet>
+
+      {/* Interpersonal sessions (#319): the safety layer paused the role-play. */}
+      {safetyPause && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Support"
+        >
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-[rgba(40,40,40,0.98)] sm:p-6">
+            <SupportScreen
+              category={safetyPause as SafetyCategory}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 dark:border-[rgba(212,232,229,0.2)] dark:text-[#D0D0D0] sm:flex-1"
+                  >
+                    End practice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissSafetyPause}
+                    className="w-full rounded-lg bg-[rgba(40,110,100,1)] px-4 py-3 font-medium text-white hover:bg-[rgba(30,90,82,1)] sm:flex-1"
+                  >
+                    Back to the conversation
+                  </button>
+                </>
+              }
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   ELABORATION_STEPS,
   useElaboration,
 } from '../components/CustomScenarioForm';
+import { InterpersonalIntake } from '../components/interpersonal/InterpersonalIntake';
 import { SignOutConfirmDialog } from '../components/SignOutConfirmDialog';
 import { apiUrl } from '../lib/apiUrl';
 import { clearAuthToken, nativeAuthHeaders, setAuthToken } from '../lib/authToken';
@@ -133,6 +134,28 @@ export function Invite() {
       console.error('Failed to sign out:', error);
     }
   };
+
+  // Custom-scenario invitations use the guided interpersonal intake (#319).
+  // The free-text branches below are no longer reached for them; they can go
+  // once the open PRs that touch this file (#306) have landed.
+  if (isCustomScenario && !hasExistingPartner) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-6 sm:py-12">
+        <div className="rounded-lg bg-white p-5 shadow-lg dark:bg-[rgba(40,40,40,0.98)] sm:p-8">
+          <InterpersonalIntake
+            invitationToken={token}
+            isStarting={claimMutation.isPending}
+            startError={claimMutation.error?.message ?? null}
+            onStart={(draft) => claimMutation.mutate({ token, interpersonalDraft: draft })}
+          />
+          <p className="mt-6 border-t pt-4 text-center text-xs text-gray-500 dark:text-[#A0A0A0]">
+            {invitation.quota.label || 'Token quota'}: {invitation.quota.remaining.toLocaleString()}{' '}
+            of {invitation.quota.total.toLocaleString()} tokens left
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12">

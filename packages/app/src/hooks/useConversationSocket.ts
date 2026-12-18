@@ -121,7 +121,8 @@ type ServerMessage =
 	| { type: "aside:error"; threadId: string; error: string }
 	| { type: "error"; code: string; message: string; recoverable: boolean }
 	| { type: "quota:warning"; remaining: number; total: number }
-	| { type: "quota:exhausted" };
+	| { type: "quota:exhausted" }
+	| { type: "safety:pause"; category: string; userMessageId: EntityId };
 
 type ClientMessage =
 	| { type: "message"; content: string }
@@ -165,6 +166,9 @@ interface UseConversationSocketResult {
 	error: ConversationError | null;
 	// LAPP scores keyed by userMessageId
 	lappScores: Map<string, LappScore>;
+	/** Interpersonal safety pause category, or null (#319). */
+	safetyPause: string | null;
+	dismissSafetyPause: () => void;
 	// Aside state
 	asideMessages: AsideMessage[];
 	isAsideStreaming: boolean;
@@ -231,6 +235,9 @@ export function useConversationSocket(
 		"partner" | "coach" | null
 	>(null);
 	const [quota, setQuota] = useState<QuotaState | null>(null);
+	// Interpersonal sessions (#319): the category of the turn the safety layer
+	// paused, until the user dismisses the support screen.
+	const [safetyPause, setSafetyPause] = useState<string | null>(null);
 	const [error, setError] = useState<ConversationError | null>(null);
 	const [lappScores, setLappScores] = useState<Map<string, LappScore>>(
 		new Map(),
@@ -908,6 +915,21 @@ export function useConversationSocket(
 						});
 						break;
 
+					case "safety:pause":
+						// The partner will not answer this turn: end the wait like
+						// quota:exhausted does, and show the support screen.
+						setSafetyPause(msg.category);
+						if (awaitingPartnerRef.current) {
+							awaitingPartnerRef.current = false;
+							setIsStreaming(false);
+							setStreamingRole(null);
+							setMessages((prev) => {
+								const i = lastStreamingIndex(prev, "partner");
+								return i !== -1 && !prev[i].content ? removeAt(prev, i) : prev;
+							});
+						}
+						break;
+
 					case "quota:exhausted":
 						setQuota((prev) =>
 							prev
@@ -987,6 +1009,8 @@ export function useConversationSocket(
 		quota,
 		error,
 		lappScores,
+		safetyPause,
+		dismissSafetyPause: () => setSafetyPause(null),
 		// Aside state
 		asideMessages,
 		isAsideStreaming,
