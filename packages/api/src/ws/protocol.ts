@@ -26,6 +26,15 @@ export type ServerMessage =
   | { type: 'error'; code: ErrorCode; message: string; recoverable: boolean }
   | { type: 'quota:warning'; remaining: number; total: number }
   | { type: 'quota:exhausted' }
+  /**
+   * Interpersonal sessions (#319): the safety layer paused the role-play on
+   * this user turn. The partner does not reply; the client shows support.
+   */
+  | {
+      type: 'safety:pause';
+      category: import('../lib/interpersonal/safety.js').SafetyCategory;
+      userMessageId: EntityId;
+    }
   | {
       type: 'score:update';
       userMessageId: EntityId;

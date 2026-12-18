@@ -14,6 +14,7 @@ import {
   createMessage,
   getLappScoresForSession,
   getMessagesForSession,
+  updateMessage,
   updateSession,
 } from '../data/index.js';
 
@@ -40,6 +41,13 @@ import {
   resolveSessionModels,
   type SessionModels,
 } from '../lib/modelResolution.js';
+import { safetyModel } from '../lib/interpersonal/safety.js';
+import { isInterpersonalSession } from '../lib/interpersonal/session.js';
+import {
+  interpersonalCoachesOpeningTurn,
+  isSafetyPaused,
+  screenUserTurn,
+} from '../lib/interpersonal/turnSafety.js';
 import { getPartnerOpener } from '../lib/partnerOpeners.js';
 import { buildFactContext, buildPartnerSystemPrompt } from '../lib/partnerRuntimePrompt.js';
 import { socketFor } from './liveSockets.js';
@@ -324,6 +332,8 @@ interface SessionWithScenario extends Omit<ConversationSession, 'id'> {
   customDescription: string | null;
   customPartnerPrompt: string | null;
   customCoachPrompt: string | null;
+  /** 'interpersonal_v1' for sessions from the guided intake (#319); unset otherwise. */
+  customKind?: string | null;
   studySource?: string | null;
   studyTopic?: string | null;
   studyOwnTopic?: string | null;
@@ -372,6 +382,11 @@ export class ConversationManager {
     this.prisma = db;
     this.session = session;
     this.logger = logger;
+    // A turn that paused an interpersonal role-play (safety layer, #319) is
+    // never part of the conversation the partner, coach or scorer see.
+    if (isInterpersonalSession(session)) {
+      this.session.messages = session.messages.filter((m) => !isSafetyPaused(m));
+    }
   }
 
   /**
@@ -602,6 +617,45 @@ export class ConversationManager {
       }
 
       const userMsg = await this.persistMessage('user', content);
+
+      // Interpersonal sessions only (#319): screen the turn before anyone
+      // answers it. On a hit the partner does not reply and the client shows
+      // the support screen. Fails open; see lib/interpersonal/turnSafety.ts.
+      if (isInterpersonalSession(this.session)) {
+        const screen = await screenUserTurn({
+          sessionId: this.session.id,
+          userMessage: content,
+          history: this.session.messages
+            .filter(isSpokenToPartner)
+            .map((m) => ({ role: m.role, content: m.content })),
+          logger: this.logger,
+        });
+        if (screen.usage) {
+          await this.db.usageLog.create({
+            data: {
+              sessionId: this.session.id,
+              userId: this.session.userId,
+              invitationId: this.session.invitationId,
+              model: safetyModel(),
+              streamType: 'safety',
+              inputTokens: screen.usage.inputTokens,
+              outputTokens: screen.usage.outputTokens,
+            } as never,
+          });
+        }
+        if (screen.paused && screen.category) {
+          await updateMessage(String(userMsg.id), {
+            metadata: { safetyPaused: screen.category },
+          } as never);
+          send(this.out, {
+            type: 'safety:pause',
+            category: screen.category,
+            userMessageId: userMsg.id,
+          });
+          return;
+        }
+      }
+
       this.session.messages.push(userMsg);
 
       // Main-thread turns only. This used to count asides too, so a coaching-arm
@@ -638,8 +692,13 @@ export class ConversationManager {
       // appear while the partner is still answering. First exchange skipped
       // unless the partner opened; see lib/postExchangeGate.ts.
       const partnerOpens = this.session.studyPartnerOpens === true;
-      if (shouldRunPostExchangeJobs({ partnerOpens, participantTurnCount: turnNumber })) {
+      const runJobs = shouldRunPostExchangeJobs({ partnerOpens, participantTurnCount: turnNumber });
+      // Interpersonal sessions coach the opener itself; the scorer still skips it (#319).
+      const coachOpener =
+        isInterpersonalSession(this.session) && interpersonalCoachesOpeningTurn(turnNumber);
+      if (runJobs || coachOpener) {
         void this.runPostExchangeJobs({
+          skipScorer: !runJobs,
           userMessageId: userMsg.id,
           userMessage: content,
           turnNumber,
@@ -702,6 +761,8 @@ export class ConversationManager {
   }
 
   private async runPostExchangeJobs(args: {
+    /** Coach only: an interpersonal session's opening turn (#319). */
+    skipScorer?: boolean;
     userMessageId: string | number;
     userMessage: string;
     turnNumber: number;
@@ -722,12 +783,16 @@ export class ConversationManager {
           );
         })
       : Promise.resolve();
-    const lappJob = this.runLappScorer(
-      args.userMessageId,
-      args.userMessage,
-      args.turnNumber,
-      args.partnerTurnAnswered,
-      args.earlier
+    const lappJob = (
+      args.skipScorer
+        ? Promise.resolve()
+        : this.runLappScorer(
+            args.userMessageId,
+            args.userMessage,
+            args.turnNumber,
+            args.partnerTurnAnswered,
+            args.earlier
+          )
     ).catch((error: unknown) => {
       this.logger.warn(
         {
