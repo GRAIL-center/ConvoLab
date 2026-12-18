@@ -305,7 +305,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // once there is something to read above it. A partner opener is something to
   // read, so it docks then even though the rails are still closed.
   const composerDocked = railsVisible || mainMessages.length > 0;
-  const shortName = getShortName(scenario);
+  const shortName = scenario?.partnerName || getShortName(scenario);
   const isQuotaExhausted = quota?.exhausted === true;
   const coachEnabled = study?.coachEnabled !== false;
   // Everything the coach has said: unprompted insights plus its answers to
@@ -728,7 +728,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   <SendIcon />
                 </button>
               </div>
-              {!isStudySession && (
+              {!isStudySession && !scenario?.interpersonal && (
                 <div
                   className={`mt-4 flex flex-wrap justify-center gap-3 transition-opacity duration-300 ${
                     composerDocked ? 'hidden' : 'pointer-events-auto opacity-100'

@@ -148,9 +148,21 @@ export function InterpersonalIntake({
         category={outcome.category}
         actions={
           <>
-            {outcome.category === 'harassment_or_manipulation' && (
+            {outcome.category === 'harassment_or_manipulation' ? (
               <button type="button" onClick={backToForm} className={secondaryBtn}>
                 Edit my scenario
+              </button>
+            ) : (
+              // A fresh form, not the same text: this scenario is not one we role-play.
+              <button
+                type="button"
+                onClick={() => {
+                  setValues(EMPTY_INTAKE);
+                  backToForm();
+                }}
+                className={secondaryBtn}
+              >
+                Practise a different conversation
               </button>
             )}
             {onCancel && (

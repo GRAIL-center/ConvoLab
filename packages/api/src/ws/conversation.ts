@@ -42,7 +42,11 @@ import {
   type SessionModels,
 } from '../lib/modelResolution.js';
 import { safetyModel } from '../lib/interpersonal/safety.js';
-import { isInterpersonalSession } from '../lib/interpersonal/session.js';
+import {
+  interpersonalIntro,
+  interpersonalPartnerName,
+  isInterpersonalSession,
+} from '../lib/interpersonal/session.js';
 import {
   interpersonalCoachesOpeningTurn,
   isSafetyPaused,
@@ -334,6 +338,7 @@ interface SessionWithScenario extends Omit<ConversationSession, 'id'> {
   customCoachPrompt: string | null;
   /** 'interpersonal_v1' for sessions from the guided intake (#319); unset otherwise. */
   customKind?: string | null;
+  customIntake?: { partnerName?: string } | null;
   studySource?: string | null;
   studyTopic?: string | null;
   studyOwnTopic?: string | null;
@@ -502,6 +507,15 @@ export class ConversationManager {
         topic: isStudySession ? this.session.studyTopic : undefined,
         partnerOpens: this.session.studyPartnerOpens === true,
       });
+    }
+
+    // Interpersonal sessions (#319): the partner's first name and an intro
+    // about opening the conversation, instead of the partisan scene-setting.
+    if (isInterpersonalSession(this.session)) {
+      const partnerName = interpersonalPartnerName(this.session);
+      scenarioInfo.interpersonal = true;
+      scenarioInfo.partnerName = partnerName;
+      scenarioInfo.intro = interpersonalIntro(partnerName);
     }
 
     send(this.out, {

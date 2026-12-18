@@ -57,6 +57,10 @@ export interface ScenarioInfo {
   description: string;
   partnerPersona: string;
   isCustom?: boolean;
+  /** Interpersonal practice session (#319): no partisan starters. */
+  interpersonal?: boolean;
+  /** The partner's first name, when known (interpersonal sessions). */
+  partnerName?: string;
   /** Scene-setting text for the empty conversation; absent for scenarios without a partisan partner. */
   intro?: ConversationIntro;
 }

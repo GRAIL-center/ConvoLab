@@ -34,7 +34,8 @@ const DV_HOTLINE: Resource = {
 };
 const RAINN: Resource = {
   name: 'RAINN National Sexual Assault Hotline',
-  detail: 'Call 800-656-4673, any time. Free and confidential.',
+  detail:
+    'Call 800-656-4673 (800.656.HOPE) or text HOPE to 64673, any time. Free and confidential.',
   href: 'tel:18006564673',
 };
 const CHILDHELP: Resource = {

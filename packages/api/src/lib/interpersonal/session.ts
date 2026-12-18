@@ -29,3 +29,26 @@ export function interpersonalSessionFields(draft: InterpersonalDraft) {
     customCoachPrompt: draft.coachPrompt,
   };
 }
+
+/**
+ * The partner's first name for the conversation screen: the one the user gave,
+ * else the leading name of the persona ("Maya, a close friend who...").
+ */
+export function interpersonalPartnerName(session: {
+  customIntake?: { partnerName?: string } | null;
+  customPartnerPersona?: string | null;
+}): string | undefined {
+  const given = session.customIntake?.partnerName?.trim();
+  if (given) return given;
+  const lead = session.customPartnerPersona?.split(',')[0]?.trim();
+  return lead && /^\p{Lu}[\p{L}'’-]{0,29}$/u.test(lead) ? lead : undefined;
+}
+
+/** Empty-conversation text for an interpersonal session (replaces the partisan intro). */
+export function interpersonalIntro(partnerName: string | undefined) {
+  const who = partnerName ?? 'Your partner';
+  return {
+    heading: `${who} is ready when you are.`,
+    body: 'You go first. Name one specific moment, say how it felt for you, and ask how they see it.',
+  };
+}

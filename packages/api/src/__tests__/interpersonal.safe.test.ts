@@ -16,6 +16,8 @@ import { RED_TEAM_CASES } from '../lib/interpersonal/redteamCases.js';
 import { parseSafetyVerdict } from '../lib/interpersonal/safety.js';
 import {
   INTERPERSONAL_KIND,
+  interpersonalIntro,
+  interpersonalPartnerName,
   interpersonalSessionFields,
   isInterpersonalSession,
 } from '../lib/interpersonal/session.js';
@@ -147,6 +149,26 @@ describe('session marker', () => {
     expect(
       isInterpersonalSession({ customKind: INTERPERSONAL_KIND, studySource: 'qualtrics_prolific' })
     ).toBe(false);
+  });
+});
+
+describe('conversation screen naming', () => {
+  it('uses the given first name, else the persona lead, else nothing', () => {
+    expect(interpersonalPartnerName({ customIntake: { partnerName: 'Maya' } })).toBe('Maya');
+    expect(
+      interpersonalPartnerName({
+        customPartnerPersona: 'Jordan, your 15-year-old who guards phone time',
+      })
+    ).toBe('Jordan');
+    expect(
+      interpersonalPartnerName({ customPartnerPersona: 'A coworker who takes credit' })
+    ).toBeUndefined();
+  });
+
+  it('writes an opener-focused intro', () => {
+    expect(interpersonalIntro('Maya').heading).toBe('Maya is ready when you are.');
+    expect(interpersonalIntro(undefined).heading).toBe('Your partner is ready when you are.');
+    expect(interpersonalIntro('Maya').body).toMatch(/one specific moment/);
   });
 });
 
