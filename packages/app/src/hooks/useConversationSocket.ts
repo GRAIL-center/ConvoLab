@@ -23,6 +23,17 @@ export interface ScenarioInfo {
 	interpersonal?: boolean;
 	/** The partner's first name, when known (interpersonal sessions). */
 	partnerName?: string;
+	/** Interpersonal sessions (#319): the "Before you start" questions. */
+	setup?: {
+		done: boolean;
+		questions: {
+			id: string;
+			label: string;
+			hint?: string;
+			options: { value: string; label: string }[];
+			defaultValue: string;
+		}[];
+	};
 	/** Scene-setting text for the empty conversation; absent for non-partisan scenarios. */
 	intro?: { heading: string; body: string };
 }
@@ -127,7 +138,12 @@ type ServerMessage =
 	| { type: "quota:warning"; remaining: number; total: number }
 	| { type: "quota:exhausted" }
 	| { type: "safety:pause"; category: string; userMessageId: EntityId }
-	| { type: "replay:done"; removedIds: EntityId[]; attempt: string };
+	| { type: "replay:done"; removedIds: EntityId[]; attempt: string }
+	| {
+			type: "setup:done";
+			setup: Record<string, string>;
+			intro: { heading: string; body: string };
+	  };
 
 type ClientMessage =
 	| { type: "message"; content: string }
@@ -135,7 +151,8 @@ type ClientMessage =
 	| { type: "resume"; afterMessageId?: EntityId }
 	| { type: "aside:start"; content: string; threadId: string }
 	| { type: "aside:cancel"; threadId: string }
-	| { type: "replay" };
+	| { type: "replay" }
+	| { type: "setup"; answers: Record<string, string> };
 
 export type ConnectionStatus =
 	| "connecting"
@@ -179,6 +196,8 @@ interface UseConversationSocketResult {
 	replayLastMoment: () => void;
 	/** What the user wrote before replaying, shown as a reference until they send. */
 	replayedAttempt: string | null;
+	/** Interpersonal sessions (#319): send the "Before you start" answers. */
+	sendSetup: (answers: Record<string, string>) => void;
 	// Aside state
 	asideMessages: AsideMessage[];
 	isAsideStreaming: boolean;
@@ -338,6 +357,13 @@ export function useConversationSocket(
 				outboxRef.current.push(content.trim());
 				reconnectNowRef.current();
 			}
+		},
+		[send],
+	);
+
+	const sendSetup = useCallback(
+		(answers: Record<string, string>) => {
+			send({ type: "setup", answers });
 		},
 		[send],
 	);
@@ -932,6 +958,18 @@ export function useConversationSocket(
 						});
 						break;
 
+					case "setup:done":
+						setScenario((prev) =>
+							prev?.setup
+								? {
+										...prev,
+										intro: msg.intro,
+										setup: { ...prev.setup, done: true },
+									}
+								: prev,
+						);
+						break;
+
 					case "replay:done": {
 						// Mirror the server: the last main-thread user turn and the
 						// partner reply after it leave the conversation. Coach notes stay.
@@ -1067,6 +1105,7 @@ export function useConversationSocket(
 		dismissSafetyPause: () => setSafetyPause(null),
 		replayLastMoment,
 		replayedAttempt,
+		sendSetup,
 		// Aside state
 		asideMessages,
 		isAsideStreaming,

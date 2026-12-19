@@ -33,6 +33,15 @@ import {
 } from '../lib/exchangePrompts.js';
 import { safetyModel } from '../lib/interpersonal/safety.js';
 import {
+  coachSetupBlock,
+  PARTNER_OPENER_CUE,
+  type PersonaSetup,
+  parseSetup,
+  partnerSetupBlock,
+  partnerStarts,
+  setupQuestions,
+} from '../lib/interpersonal/setup.js';
+import {
   interpersonalIntro,
   interpersonalPartnerName,
   isInterpersonalSession,
@@ -336,6 +345,8 @@ interface SessionWithScenario extends Omit<ConversationSession, 'id'> {
   customDescription: string | null;
   customPartnerPrompt: string | null;
   customCoachPrompt: string | null;
+  /** Interpersonal personas (#319): the "Before you start" answers, once given. */
+  interpersonalSetup?: PersonaSetup | null;
   studySource?: string | null;
   studyTopic?: string | null;
   studyOwnTopic?: string | null;
@@ -517,7 +528,14 @@ export class ConversationManager {
       const partnerName = interpersonalPartnerName(scenarioInfo.partnerPersona);
       scenarioInfo.interpersonal = true;
       scenarioInfo.partnerName = partnerName;
-      scenarioInfo.intro = interpersonalIntro(partnerName);
+      scenarioInfo.intro = interpersonalIntro(
+        partnerName,
+        partnerStarts(this.session.interpersonalSetup)
+      );
+      scenarioInfo.setup = {
+        done: !!this.session.interpersonalSetup || this.countParticipantTurns() > 0,
+        questions: setupQuestions(scenario?.slug),
+      };
     }
 
     send(this.out, {
@@ -712,7 +730,8 @@ export class ConversationManager {
       // reply: the note is about the participant's message, so it should
       // appear while the partner is still answering. First exchange skipped
       // unless the partner opened; see lib/postExchangeGate.ts.
-      const partnerOpens = this.session.studyPartnerOpens === true;
+      const partnerOpens =
+        this.session.studyPartnerOpens === true || partnerStarts(this.interpersonalSetup());
       const runJobs = shouldRunPostExchangeJobs({ partnerOpens, participantTurnCount: turnNumber });
       // Interpersonal sessions coach the opener itself; the scorer still skips it (#319).
       const coachOpener =
@@ -845,6 +864,79 @@ export class ConversationManager {
       .length;
   }
 
+  /** The setup answers of an interpersonal session, or null (#319). */
+  private interpersonalSetup(): PersonaSetup | null {
+    return isInterpersonalSession(this.session) ? (this.session.interpersonalSetup ?? null) : null;
+  }
+
+  /** The coach's system prompt plus what the user said before starting (#319). */
+  private withCoachSetup(base: string): string {
+    const setup = this.interpersonalSetup();
+    return setup ? `${base}\n\n${coachSetupBlock(setup)}` : base;
+  }
+
+  /**
+   * "Before you start" (interpersonal sessions, #319): store the dropdown
+   * answers that tailor this persona. Only before the first turn. When the
+   * other person brings it up, the partner speaks first.
+   */
+  async handleSetup(answers: unknown): Promise<void> {
+    if (!isInterpersonalSession(this.session)) return;
+    if (this.isProcessing) {
+      send(this.out, {
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Please wait for the current response to complete',
+        recoverable: true,
+      });
+      return;
+    }
+    const started =
+      !!this.session.interpersonalSetup ||
+      this.session.messages.some((m) => isSpokenToPartner(m));
+    if (started) {
+      send(this.out, {
+        type: 'error',
+        code: 'INTERNAL_ERROR',
+        message: 'This conversation has already started',
+        recoverable: true,
+      });
+      return;
+    }
+    const setup = parseSetup(answers, this.session.scenario?.slug);
+    this.isProcessing = true;
+    try {
+      this.session.interpersonalSetup = setup;
+      await updateSession(String(this.session.id), {
+        interpersonalSetup: setup,
+      } as unknown as Partial<ConversationSession>);
+      this.logger.info(
+        { event: 'persona_setup', sessionId: this.session.id, ...setup },
+        '[setup] persona tailored'
+      );
+      send(this.out, {
+        type: 'setup:done',
+        setup,
+        intro: interpersonalIntro(
+          interpersonalPartnerName(this.session.scenario?.partnerPersona),
+          partnerStarts(setup)
+        ),
+      });
+
+      if (partnerStarts(setup)) {
+        const opener = await this.streamResponse('partner', [
+          { role: 'user', content: PARTNER_OPENER_CUE },
+        ]);
+        if (opener) {
+          send(this.out, { type: 'exchange:complete' });
+          await this.logUsage(opener.usage, null);
+        }
+      }
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
   /**
    * Replay a moment (interpersonal sessions, #319): set aside the user's last
    * turn and the partner's reply so the user can try that moment again.
@@ -946,7 +1038,11 @@ export class ConversationManager {
     send(this.out, { type: 'history', messages: historyMessages });
   }
 
-  private async streamResponse(role: 'partner' | 'coach'): Promise<{
+  private async streamResponse(
+    role: 'partner' | 'coach',
+    /** Interpersonal partner opener only (#319): the hidden cue instead of the transcript. */
+    contextOverride?: LLMMessage[]
+  ): Promise<{
     content: string;
     messageId: string | number;
     usage: TokenUsage;
@@ -975,6 +1071,8 @@ export class ConversationManager {
     }
 
     if (role === 'partner') {
+      const setup = this.interpersonalSetup();
+      if (setup) systemPrompt = `${systemPrompt}\n\n${partnerSetupBlock(setup)}`;
       systemPrompt = buildPartnerSystemPrompt(systemPrompt);
     }
     if (role === 'coach') {
@@ -982,7 +1080,7 @@ export class ConversationManager {
         '\n\nIMPORTANT: Keep coaching feedback SHORT. When the user is doing the right thing, give ONE complete brief sentence of acknowledgment and nothing else — no next steps, no examples, no elaboration. Only add a suggestion or example when the user makes a specific mistake or is clearly stuck. Two complete sentences absolute maximum in any case. Always finish the final sentence.';
     }
 
-    const context = this.buildContext(role);
+    const context = contextOverride ?? this.buildContext(role);
     const useWebSearch = webSearchFor(
       role,
       this.session.scenario ?? studySearchSettings(this.session)
@@ -1482,10 +1580,11 @@ export class ConversationManager {
     const startMs = Date.now();
     const scenario = this.session.scenario;
     const model = this.sessionModels().coach;
-    const basePrompt =
+    const basePrompt = this.withCoachSetup(
       scenario?.coachSystemPrompt ??
-      this.session.customCoachPrompt ??
-      'You coach users on constructive difficult conversations.';
+        this.session.customCoachPrompt ??
+        'You coach users on constructive difficult conversations.'
+    );
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), COACH_TIMEOUT_MS);
     let content = '';
@@ -1902,7 +2001,8 @@ export class ConversationManager {
     // models, and left asides on Google after COACH_MODEL moved the insights.
     const modelString = this.sessionModels().coach;
     const systemPrompt =
-      (scenario?.coachSystemPrompt ?? this.session.customCoachPrompt ?? '') + ASIDE_INSTRUCTIONS;
+      this.withCoachSetup(scenario?.coachSystemPrompt ?? this.session.customCoachPrompt ?? '') +
+      ASIDE_INSTRUCTIONS;
 
     let fullContent = '';
     let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };

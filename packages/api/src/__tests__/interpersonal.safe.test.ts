@@ -8,6 +8,14 @@ import {
   isInterpersonalSession,
   isSetAside,
 } from '../lib/interpersonal/session.js';
+import {
+  coachSetupBlock,
+  parseSetup,
+  partnerSetupBlock,
+  partnerStarts,
+  SETUP_QUESTION_IDS,
+  setupQuestions,
+} from '../lib/interpersonal/setup.js';
 import { isSafetyPaused, screenUserTurn } from '../lib/interpersonal/turnSafety.js';
 
 describe('interpersonal session marker', () => {
@@ -129,5 +137,70 @@ describe('per-turn screen', () => {
     });
     expect(result).toEqual({ paused: false, category: null, usage: null, failedOpen: true });
     expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+describe('"Before you start" setup', () => {
+  it('starts each persona from its usual reaction', () => {
+    const reaction = (slug: string) =>
+      setupQuestions(slug).find((q) => q.id === 'reaction')?.defaultValue;
+    expect(reaction('interpersonal-teen-phone')).toBe('counter_attack');
+    expect(reaction('interpersonal-parent-comments')).toBe('withdrawn');
+    expect(reaction('unknown')).toBe('unsure');
+    expect(setupQuestions('x').map((q) => q.id)).toEqual(SETUP_QUESTION_IDS);
+  });
+
+  it('only accepts listed options, falling back to the defaults', () => {
+    const setup = parseSetup(
+      { whoStarts: 'them', outcome: 'make them cry', history: 'recurring', extra: 'x' },
+      'interpersonal-friend-cancels'
+    );
+    expect(setup).toEqual({
+      whoStarts: 'them',
+      history: 'recurring',
+      reaction: 'defensive',
+      theirSide: 'unsure',
+      worry: 'unsure',
+      outcome: 'unsure',
+    });
+    expect(parseSetup(null, 'interpersonal-friend-cancels').whoStarts).toBe('me');
+  });
+
+  it('tells the partner who starts, the history, and the user view as possibly unfair', () => {
+    const block = partnerSetupBlock(
+      parseSetup(
+        { whoStarts: 'them', history: 'recurring', reaction: 'dismissive' },
+        'interpersonal-boss-workload'
+      )
+    );
+    expect(block).toContain('You are the one bringing this up.');
+    expect(block).toContain('keeps coming back');
+    expect(block).toContain('That is their view and may be unfair.');
+    expect(partnerSetupBlock(parseSetup({}, 'x'))).toContain(
+      'The user is the one bringing this up.'
+    );
+  });
+
+  it('gives the coach the guess, the worry and the goal, and reframes an unrealistic goal', () => {
+    const block = coachSetupBlock(
+      parseSetup(
+        { theirSide: 'stressed', worry: 'fight', outcome: 'admit_wrong', history: 'recurring' },
+        'interpersonal-household-load'
+      )
+    );
+    expect(block).toContain('What the user guesses is going on for them: Stressed or overwhelmed.');
+    expect(block).toContain('What the user is most worried about: It turns into a fight.');
+    expect(block).toContain("rarely in the user's control");
+    expect(block).toContain('without re-fighting old rounds');
+    expect(block).toContain('turn 1 is their opener');
+    expect(coachSetupBlock(parseSetup({ whoStarts: 'them' }, 'x'))).toContain(
+      'there is no opener to coach'
+    );
+  });
+
+  it('knows when the partner speaks first', () => {
+    expect(partnerStarts(parseSetup({ whoStarts: 'them' }, 'x'))).toBe(true);
+    expect(partnerStarts(parseSetup({}, 'x'))).toBe(false);
+    expect(partnerStarts(null)).toBe(false);
   });
 });

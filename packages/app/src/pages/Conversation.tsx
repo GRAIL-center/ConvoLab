@@ -16,6 +16,7 @@ import { MobileMessageInput } from '../components/conversation/MobileMessageInpu
 import { MobileSheet } from '../components/conversation/MobileSheet';
 import { ConversationTour } from '../components/conversation/tour/ConversationTour';
 import { FeedbackButton } from '../components/FeedbackButton';
+import { PersonaSetup } from '../components/interpersonal/PersonaSetup';
 import { type SafetyCategory, SupportScreen } from '../components/interpersonal/SupportScreen';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
@@ -182,6 +183,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     dismissSafetyPause,
     replayLastMoment,
     replayedAttempt,
+    sendSetup,
     asideMessages,
     isAsideStreaming,
     startAside,
@@ -307,6 +309,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const lastMain = mainMessages.at(-1);
   const canReplay =
     scenario?.interpersonal === true &&
+    hasParticipantMessage &&
     !isStreaming &&
     status === 'connected' &&
     lastMain?.role === 'partner' &&
@@ -347,7 +350,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // message sent in that window appeared on screen, got no reply, and was
   // missing from the transcript while still counting toward the unlock
   // (14 Oct audit, finding 3).
-  const isInputDisabled = isStreaming || isAsideStreaming || isQuotaExhausted || hardStopped;
+  // Interpersonal personas (#319): "Before you start" comes before the first turn.
+  const needsSetup = scenario?.interpersonal === true && scenario.setup?.done === false;
+  const isInputDisabled =
+    isStreaming || isAsideStreaming || isQuotaExhausted || hardStopped || needsSetup;
 
   // While the coach tab is showing the participant is looking at the thread,
   // so new coach output arriving is already read.
@@ -617,7 +623,13 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               composerDocked ? 'pb-8 md:pb-56' : 'pb-8'
             } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
           >
-            {mainMessages.length === 0 ? (
+            {needsSetup && scenario?.setup ? (
+              <PersonaSetup
+                questions={scenario.setup.questions}
+                partnerName={shortName}
+                onSubmit={sendSetup}
+              />
+            ) : mainMessages.length === 0 ? (
               <div
                 className={`flex h-full items-center justify-center transition-all duration-500 ${
                   railsVisible ? '-translate-y-20 opacity-0' : 'translate-y-0 opacity-100'
@@ -665,6 +677,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
 
           <div
             className={`absolute left-0 right-0 hidden px-6 transition-all duration-500 ease-out md:block ${
+              needsSetup ? 'md:!hidden' : ''
+            } ${
               composerDocked
                 ? 'border-t border-[#ddd8cc] bg-[#fbfaf6]/95 py-4 dark:border-[#2b2925] dark:bg-[#151513]/95'
                 : 'pointer-events-none bg-transparent py-0'
@@ -770,7 +784,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
             </div>
           </div>
 
-          <div className={mobileView === 'coach' ? 'hidden' : 'md:hidden'}>
+          <div className={mobileView === 'coach' || needsSetup ? 'hidden' : 'md:hidden'}>
             {(canReplay || replayedAttempt) && (
               <div className="space-y-2 px-3 pt-2">
                 {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}

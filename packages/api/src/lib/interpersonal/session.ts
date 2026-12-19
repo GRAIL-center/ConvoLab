@@ -34,9 +34,19 @@ export function interpersonalPartnerName(
   return lead && /^\p{Lu}[\p{L}'’-]{0,29}$/u.test(lead) ? lead : undefined;
 }
 
-/** Empty-conversation text for an interpersonal session (replaces the partisan intro). */
-export function interpersonalIntro(partnerName: string | undefined) {
+/**
+ * Empty-conversation text for an interpersonal session (replaces the partisan
+ * intro). When the other person brought it up (setup, #319), it is about
+ * responding rather than opening.
+ */
+export function interpersonalIntro(partnerName: string | undefined, partnerSpokeFirst = false) {
   const who = partnerName ?? 'Your partner';
+  if (partnerSpokeFirst) {
+    return {
+      heading: `${who} brought it up.`,
+      body: 'How do you respond? Show you heard what they said before you make your own point.',
+    };
+  }
   return {
     heading: `${who} is ready when you are.`,
     body: 'You go first. Name one specific moment, say how it felt for you, and ask how they see it.',

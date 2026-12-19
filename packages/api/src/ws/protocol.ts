@@ -30,6 +30,12 @@ export type ServerMessage =
    * Interpersonal sessions (#319): the safety layer paused the role-play on
    * this user turn. The partner does not reply; the client shows support.
    */
+  /** Interpersonal sessions (#319): the "Before you start" answers were stored. */
+  | {
+      type: 'setup:done';
+      setup: import('../lib/interpersonal/setup.js').PersonaSetup;
+      intro: ConversationIntro;
+    }
   /** Interpersonal sessions (#319): the last exchange was set aside (replay a moment). */
   | { type: 'replay:done'; removedIds: EntityId[]; attempt: string }
   | {
@@ -53,7 +59,9 @@ export type ClientMessage =
   | { type: 'aside:start'; content: string; threadId: string }
   | { type: 'aside:cancel'; threadId: string }
   /** Interpersonal sessions (#319): try the last moment again. */
-  | { type: 'replay' };
+  | { type: 'replay' }
+  /** Interpersonal sessions (#319): the "Before you start" answers. */
+  | { type: 'setup'; answers: Record<string, string> };
 
 export interface ScenarioInfo {
   id: EntityId;
@@ -65,6 +73,11 @@ export interface ScenarioInfo {
   interpersonal?: boolean;
   /** The partner's first name, when known (interpersonal sessions). */
   partnerName?: string;
+  /** Interpersonal sessions (#319): the "Before you start" questions, and whether they were answered. */
+  setup?: {
+    done: boolean;
+    questions: import('../lib/interpersonal/setup.js').SetupQuestion[];
+  };
   /** Scene-setting text for the empty conversation; absent for scenarios without a partisan partner. */
   intro?: ConversationIntro;
 }

@@ -8,9 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * - study sessions are untouched: no safety call, no coach on turn 1.
  */
 
-const { createMessage, updateMessage, createLappScore } = vi.hoisted(() => ({
+const { createMessage, updateMessage, updateSession, createLappScore } = vi.hoisted(() => ({
   createMessage: vi.fn(),
   updateMessage: vi.fn(),
+  updateSession: vi.fn(),
   createLappScore: vi.fn(),
 }));
 
@@ -19,7 +20,7 @@ vi.mock('../data/index.js', () => ({
   createLappScore,
   createMessage,
   updateMessage,
-  updateSession: vi.fn(),
+  updateSession,
   getLappScoresForSession: vi.fn().mockResolvedValue([]),
   getMessagesForSession: vi.fn().mockResolvedValue([]),
 }));
@@ -83,6 +84,7 @@ beforeEach(() => {
   counter = 0;
   createMessage.mockReset().mockImplementation(async () => `m${++counter}`);
   updateMessage.mockReset();
+  updateSession.mockReset();
   createLappScore.mockReset();
   savedSafetyModel = process.env.SAFETY_MODEL;
   process.env.SAFETY_MODEL = 'fake:safety';
@@ -158,6 +160,66 @@ describe('interpersonal conversation turns', () => {
       ],
     });
     expect((session.messages as { id: string }[]).map((m) => m.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('"Before you start" setup', () => {
+  it('stores the answers and, when they bring it up, the partner speaks first', async () => {
+    const { manager, sent, session } = makeManager();
+    await manager.handleSetup({ whoStarts: 'them', history: 'recurring' });
+    await settle();
+
+    expect(sent.find((m) => m.type === 'setup:done')).toMatchObject({
+      setup: { whoStarts: 'them', history: 'recurring', reaction: 'defensive' },
+    });
+    expect(updateSession).toHaveBeenCalledWith('sess-1', {
+      interpersonalSetup: expect.objectContaining({ whoStarts: 'them' }),
+    });
+    expect(types(sent)).toContain('partner:done');
+    expect((session.messages as { role: string }[]).map((m) => m.role)).toEqual(['partner']);
+
+    // The user's first turn answers the opener: coached and scored.
+    sent.length = 0;
+    await manager.handleUserMessage('Okay. I hear you. What would help most right now?');
+    await settle();
+    expect(types(sent)).toContain('coach:done');
+    expect(types(sent)).toContain('score:update');
+  });
+
+  it('when the user brings it up, nothing is said until they do', async () => {
+    const { manager, sent } = makeManager();
+    await manager.handleSetup({ whoStarts: 'me' });
+    await settle();
+    expect(types(sent)).toContain('setup:done');
+    expect(types(sent)).not.toContain('partner:done');
+  });
+
+  it('cannot change the setup once the conversation has started', async () => {
+    const { manager, sent } = makeManager();
+    await manager.handleUserMessage('Hey Maya, can we talk about Friday?');
+    await settle();
+    sent.length = 0;
+    await manager.handleSetup({ whoStarts: 'them' });
+    expect(sent.at(-1)).toMatchObject({ type: 'error', recoverable: true });
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it('is ignored outside interpersonal sessions', async () => {
+    const { manager, sent } = makeManager({
+      scenario: {
+        id: 'g1',
+        slug: 'general-progressive-male',
+        audience: 'general',
+        name: 'J',
+        description: 'x',
+        partnerPersona: 'J',
+        partnerSystemPrompt: 'p',
+        coachSystemPrompt: 'c',
+      },
+    });
+    await manager.handleSetup({ whoStarts: 'them' });
+    expect(sent).toEqual([]);
+    expect(updateSession).not.toHaveBeenCalled();
   });
 });
 
