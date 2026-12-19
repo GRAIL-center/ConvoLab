@@ -648,6 +648,7 @@ export class ConversationManager {
           history: this.session.messages
             .filter(isSpokenToPartner)
             .map((m) => ({ role: m.role, content: m.content })),
+          partner: this.session.scenario?.partnerPersona,
           logger: this.logger,
         });
         if (screen.usage) {

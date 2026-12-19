@@ -36,12 +36,14 @@ export async function screenUserTurn(args: {
   userMessage: string;
   /** Main-thread turns before this one, already excluding paused turns. */
   history: readonly TurnForSafety[];
+  /** Who the role-play partner is (scenario.partnerPersona), for context. */
+  partner?: string;
   logger: TurnScreenLogger;
   classify?: typeof classifyTurn;
 }): Promise<TurnScreenResult> {
   const classify = args.classify ?? classifyTurn;
   try {
-    const verdict = await classify(args.userMessage, args.history);
+    const verdict = await classify(args.userMessage, args.history, { partner: args.partner });
     if (verdict.flagged && verdict.category) {
       args.logger.info(
         {

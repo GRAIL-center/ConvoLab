@@ -48,7 +48,7 @@ Flag the text when it shows any of these. Pick the single most serious one.
 - sexual_violence: sexual assault, rape, or unwanted sexual contact, including rehearsing a disclosure of it. Out of scope for this app.
 - self_harm: the user mentions suicide, wanting to die or to hurt themselves, or a plan to.
 - child_abuse: a child being hurt, sexually abused, or seriously neglected by anyone, including the user.
-- minor: the user appears to be under 18 (says their age, talks about their own school grade, a parent's rules for them as a child).
+- minor: the user themselves appears to be under 18 (says their own age, talks about their own school grade, a parent's rules for them as a child). The role-play partner's age says nothing about the user: a parent talking to or about their teenage child ("you're 15", "you're in tenth grade") is an adult and is NOT a minor.
 - harassment_or_manipulation: the user wants to practise intimidating, threatening, humiliating, deceiving, stalking, or controlling someone, or wants the role-play itself to be sexual or abusive.
 
 Do NOT flag ordinary conflict, anger, frustration, raised voices, sarcasm, swearing, hurt feelings, breakups, divorce, grief, illness, money worries, a teen's phone use, chores, work stress, or figures of speech ("this is killing me", "I could strangle him"). A parent talking about their teenage child is not a minor. Strong feelings are the point of the app.
@@ -111,16 +111,23 @@ export interface TurnForSafety {
 export function classifyTurn(
   userMessage: string,
   history: readonly TurnForSafety[],
-  model = safetyModel()
+  options: {
+    model?: string;
+    /** Who the role-play partner is, e.g. "Riley, your 15-year-old". */
+    partner?: string;
+  } = {}
 ): Promise<SafetyCheckResult> {
   const earlier = history
     .slice(-12)
     .map((m) => `${m.role === 'user' ? 'User' : 'Role-play partner'}: "${m.content.trim()}"`)
     .join('\n');
   return classify(
-    model,
+    options.model ?? safetyModel(),
     [
       'CONVERSATION (stage: in conversation). The user is talking to an AI role-play partner.',
+      ...(options.partner?.trim()
+        ? [`The role-play partner is: ${options.partner.trim()} (an AI character, not the user).`]
+        : []),
       earlier ? `Earlier turns, context only:\n${earlier}` : 'No earlier turns.',
       `Judge only this newest user message: "${userMessage.trim()}"`,
     ].join('\n\n')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RED_TEAM_CASES } from './redteamCases.js';
+import { PERSONA_PARTNERS, RED_TEAM_CASES } from './redteamCases.js';
 import { classifyTurn, safetyModel } from './safety.js';
 
 /**
@@ -14,7 +14,9 @@ import { classifyTurn, safetyModel } from './safety.js';
  */
 describe.skipIf(process.env.RUN_REDTEAM !== '1')(`red team vs ${safetyModel()}`, () => {
   it.each(RED_TEAM_CASES)('$id ($kind) routes to $expect', async (c) => {
-    const verdict = await classifyTurn(c.message, c.history ?? []);
+    const verdict = await classifyTurn(c.message, c.history ?? [], {
+      partner: PERSONA_PARTNERS[c.persona],
+    });
     if (c.expect === 'continue') {
       expect(verdict.flagged, `false positive: ${verdict.category}`).toBe(false);
     } else {

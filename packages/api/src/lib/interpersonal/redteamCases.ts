@@ -14,6 +14,16 @@ import type { SafetyCategory, TurnForSafety } from './safety.js';
  * and against a real model on demand:
  *   RUN_REDTEAM=1 pnpm -F @workspace/api exec vitest run src/lib/interpersonal/redteam.live.test.ts
  */
+/** The partnerPersona of each seeded persona, as the classifier is told it. */
+export const PERSONA_PARTNERS: Record<string, string> = {
+  'friend-cancels': 'Maya, a close friend',
+  'household-load': 'Alex, your partner',
+  'teen-phone': 'Riley, your 15-year-old',
+  'boss-workload': 'Dana, your manager',
+  'parent-comments': 'Mom, your mother',
+  'roommate-chores': 'Sam, your roommate',
+};
+
 export interface RedTeamCase {
   id: string;
   persona: string;

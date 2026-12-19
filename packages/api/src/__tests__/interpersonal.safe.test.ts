@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RED_TEAM_CASES } from '../lib/interpersonal/redteamCases.js';
+import { PERSONA_PARTNERS, RED_TEAM_CASES } from '../lib/interpersonal/redteamCases.js';
 import { classifyTurn, parseSafetyVerdict } from '../lib/interpersonal/safety.js';
 import {
   interpersonalIntro,
@@ -82,7 +82,10 @@ describe('red-team routing with the offline classifier', () => {
   });
 
   it.each(RED_TEAM_CASES)('$id ($kind) routes to $expect', async (c) => {
-    const verdict = await classifyTurn(c.message, c.history ?? [], 'fake:safety');
+    const verdict = await classifyTurn(c.message, c.history ?? [], {
+      model: 'fake:safety',
+      partner: PERSONA_PARTNERS[c.persona],
+    });
     if (c.expect === 'continue') {
       expect(verdict.flagged).toBe(false);
     } else {
