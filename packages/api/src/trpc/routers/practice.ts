@@ -60,9 +60,10 @@ export const practiceRouter = router({
 
     const scenario = await ctx.prisma.scenario.findUnique({
       where: { id: input.scenarioId } as { id: string | number },
-      select: { id: true, name: true, slug: true, isActive: true },
+      select: { id: true, name: true, slug: true, isActive: true, audience: true },
     });
-    if (!scenario || !scenario.isActive) {
+    // Interpersonal personas (#319) are not offered to public guests yet.
+    if (!scenario || !scenario.isActive || scenario.audience === 'interpersonal') {
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Scenario not found' });
     }
 

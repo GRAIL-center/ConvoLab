@@ -31,6 +31,17 @@ import {
   buildCoachTranscript,
   buildLappTranscript,
 } from '../lib/exchangePrompts.js';
+import { safetyModel } from '../lib/interpersonal/safety.js';
+import {
+  interpersonalIntro,
+  interpersonalPartnerName,
+  isInterpersonalSession,
+  isSetAside,
+} from '../lib/interpersonal/session.js';
+import {
+  interpersonalCoachesOpeningTurn,
+  screenUserTurn,
+} from '../lib/interpersonal/turnSafety.js';
 import {
   DEFAULT_PARTNER_MODEL,
   defaultCoachModel,
@@ -41,20 +52,8 @@ import {
   resolveSessionModels,
   type SessionModels,
 } from '../lib/modelResolution.js';
-import { safetyModel } from '../lib/interpersonal/safety.js';
-import {
-  interpersonalIntro,
-  interpersonalPartnerName,
-  isInterpersonalSession,
-} from '../lib/interpersonal/session.js';
-import {
-  interpersonalCoachesOpeningTurn,
-  isSafetyPaused,
-  screenUserTurn,
-} from '../lib/interpersonal/turnSafety.js';
 import { getPartnerOpener } from '../lib/partnerOpeners.js';
 import { buildFactContext, buildPartnerSystemPrompt } from '../lib/partnerRuntimePrompt.js';
-import { socketFor } from './liveSockets.js';
 import {
   precedingPartnerTurn,
   shouldRunPostExchangeJobs,
@@ -66,6 +65,7 @@ import { TelemetryEvents, track } from '../lib/telemetry.js';
 import { streamCompletion } from '../llm/registry.js';
 import type { LLMMessage, TokenUsage, WebSearchTrace } from '../llm/types.js';
 import { broadcast } from './broadcaster.js';
+import { socketFor } from './liveSockets.js';
 import { type HistoryMessage, type ScenarioInfo, send } from './protocol.js';
 
 function isIntroGender(value: unknown): value is IntroGender {
@@ -336,9 +336,6 @@ interface SessionWithScenario extends Omit<ConversationSession, 'id'> {
   customDescription: string | null;
   customPartnerPrompt: string | null;
   customCoachPrompt: string | null;
-  /** 'interpersonal_v1' for sessions from the guided intake (#319); unset otherwise. */
-  customKind?: string | null;
-  customIntake?: { partnerName?: string } | null;
   studySource?: string | null;
   studyTopic?: string | null;
   studyOwnTopic?: string | null;
@@ -370,6 +367,10 @@ export class ConversationManager {
   private isProcessing = false;
   private activeAsideController: AbortController | null = null;
   private activeAsideThreadId: string | null = null;
+  /** Interpersonal sessions (#319): the latest coach/scorer job, which a replay waits for. */
+  private postExchangeJob: Promise<void> | null = null;
+  /** Interpersonal sessions (#319): what the user wrote before replaying the moment. */
+  private replayedAttempt: string | null = null;
 
   constructor(
     ws: WebSocket,
@@ -387,10 +388,11 @@ export class ConversationManager {
     this.prisma = db;
     this.session = session;
     this.logger = logger;
-    // A turn that paused an interpersonal role-play (safety layer, #319) is
-    // never part of the conversation the partner, coach or scorer see.
+    // Interpersonal sessions (#319): a turn that paused the role-play (safety
+    // layer) or that the user replaced (replay a moment) is never part of the
+    // conversation the partner, coach or scorer see, and is not shown again.
     if (isInterpersonalSession(session)) {
-      this.session.messages = session.messages.filter((m) => !isSafetyPaused(m));
+      this.session.messages = session.messages.filter((m) => !isSetAside(m));
     }
   }
 
@@ -512,7 +514,7 @@ export class ConversationManager {
     // Interpersonal sessions (#319): the partner's first name and an intro
     // about opening the conversation, instead of the partisan scene-setting.
     if (isInterpersonalSession(this.session)) {
-      const partnerName = interpersonalPartnerName(this.session);
+      const partnerName = interpersonalPartnerName(scenarioInfo.partnerPersona);
       scenarioInfo.interpersonal = true;
       scenarioInfo.partnerName = partnerName;
       scenarioInfo.intro = interpersonalIntro(partnerName);
@@ -592,7 +594,11 @@ export class ConversationManager {
     send(this.out, { type: 'history', messages: historyMessages });
 
     // Replay persisted LAPP scores so the panel restores on re-open
-    const existingScores = await getLappScoresForSession(String(this.session.id));
+    const keptIds = new Set(this.session.messages.map((m) => String(m.id)));
+    const existingScores = (await getLappScoresForSession(String(this.session.id))).filter(
+      // Interpersonal sessions: drop scores of replaced turns (#319).
+      (score) => !isInterpersonalSession(this.session) || keptIds.has(String(score.userMessageId))
+    );
     for (const score of existingScores) {
       const validTones = ['constructive', 'warm', 'neutral', 'tense'] as const;
       const tone = validTones.includes(score.tone as (typeof validTones)[number])
@@ -711,8 +717,11 @@ export class ConversationManager {
       const coachOpener =
         isInterpersonalSession(this.session) && interpersonalCoachesOpeningTurn(turnNumber);
       if (runJobs || coachOpener) {
-        void this.runPostExchangeJobs({
+        const retryOf = this.replayedAttempt ?? undefined;
+        this.replayedAttempt = null;
+        this.postExchangeJob = this.runPostExchangeJobs({
           skipScorer: !runJobs,
+          retryOf,
           userMessageId: userMsg.id,
           userMessage: content,
           turnNumber,
@@ -777,6 +786,8 @@ export class ConversationManager {
   private async runPostExchangeJobs(args: {
     /** Coach only: an interpersonal session's opening turn (#319). */
     skipScorer?: boolean;
+    /** Interpersonal sessions: the attempt this turn replaces (replay a moment, #319). */
+    retryOf?: string;
     userMessageId: string | number;
     userMessage: string;
     turnNumber: number;
@@ -833,8 +844,89 @@ export class ConversationManager {
       .length;
   }
 
+  /**
+   * Replay a moment (interpersonal sessions, #319): set aside the user's last
+   * turn and the partner's reply so the user can try that moment again.
+   *
+   * The turns stay in Firestore, marked `metadata.replacedAt`, for research,
+   * but leave the conversation the partner, coach and scorer see, and their
+   * LAPP score is no longer replayed to the client. The coach's note about
+   * the set-aside turn stays visible: it is the advice the user is acting on.
+   * The next coach note is told what the user wrote the first time.
+   */
+  async handleReplay(): Promise<void> {
+    if (!isInterpersonalSession(this.session)) {
+      send(this.out, {
+        type: 'error',
+        code: 'INTERNAL_ERROR',
+        message: 'Replay is not available in this conversation',
+        recoverable: true,
+      });
+      return;
+    }
+    if (this.isProcessing) {
+      send(this.out, {
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Please wait for the current response to complete',
+        recoverable: true,
+      });
+      return;
+    }
+    this.isProcessing = true;
+    try {
+      // The coach and scorer for the turn being set aside may still be
+      // running; let them land first so they cannot attach to the retry.
+      if (this.postExchangeJob) {
+        await Promise.race([this.postExchangeJob, sleep(COACH_TIMEOUT_MS)]);
+      }
+      const messages = this.session.messages;
+      const isMain = (m: Message) => (m.messageType ?? 'main') === 'main';
+      let last = -1;
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role === 'user' && isMain(messages[i])) {
+          last = i;
+          break;
+        }
+      }
+      const answered = last >= 0 && messages.slice(last + 1).some((m) => m.role === 'partner');
+      if (!answered) {
+        send(this.out, {
+          type: 'error',
+          code: 'INTERNAL_ERROR',
+          message: 'There is no reply to try again yet',
+          recoverable: true,
+        });
+        return;
+      }
+      const setAside = messages
+        .slice(last)
+        .filter((m) => isMain(m) && (m.role === 'user' || m.role === 'partner'));
+      const replacedAt = new Date().toISOString();
+      for (const m of setAside) {
+        const metadata = { ...((m.metadata as Record<string, unknown> | null) ?? {}), replacedAt };
+        await updateMessage(String(m.id), { metadata } as never);
+      }
+      this.session.messages = messages.filter((m) => !setAside.includes(m));
+      this.replayedAttempt = messages[last].content;
+      this.logger.info(
+        { event: 'replay_moment', sessionId: this.session.id, setAside: setAside.length },
+        '[replay] last exchange set aside'
+      );
+      send(this.out, {
+        type: 'replay:done',
+        removedIds: setAside.map((m) => m.id),
+        attempt: messages[last].content,
+      });
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
   async handleResume(afterMessageId?: string | number): Promise<void> {
-    const allMessages = await getMessagesForSession(String(this.session.id));
+    const allMessages = (await getMessagesForSession(String(this.session.id))).filter(
+      (m) => !isInterpersonalSession(this.session) || !isSetAside(m)
+    );
     const afterIndex =
       afterMessageId === undefined
         ? -1
@@ -1376,6 +1468,8 @@ export class ConversationManager {
   }
 
   private async generateCoachInsight(args: {
+    /** Interpersonal sessions: the attempt this turn replaces (replay a moment, #319). */
+    retryOf?: string;
     userMessageId: string | number;
     userMessage: string;
     turnNumber: number;
@@ -1409,6 +1503,11 @@ export class ConversationManager {
           'Do not role-play the partner. Do not answer as the partner. Do not continue the partner conversation.',
           'If the user asked a factual aside, coach how that affected dialogue instead of answering as the partner.',
           'Use one or two complete sentences. Always finish the final sentence.',
+          ...(args.retryOf
+            ? [
+                `The user is retrying this moment. What they wrote the first time, which the partner never heard, was: "${args.retryOf}". Say briefly what changed and whether it helped.`,
+              ]
+            : []),
         ].join('\n\n'),
         messages: [
           {

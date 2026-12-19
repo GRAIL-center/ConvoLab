@@ -30,6 +30,8 @@ export type ServerMessage =
    * Interpersonal sessions (#319): the safety layer paused the role-play on
    * this user turn. The partner does not reply; the client shows support.
    */
+  /** Interpersonal sessions (#319): the last exchange was set aside (replay a moment). */
+  | { type: 'replay:done'; removedIds: EntityId[]; attempt: string }
   | {
       type: 'safety:pause';
       category: import('../lib/interpersonal/safety.js').SafetyCategory;
@@ -49,7 +51,9 @@ export type ClientMessage =
   | { type: 'ping' }
   | { type: 'resume'; afterMessageId?: EntityId }
   | { type: 'aside:start'; content: string; threadId: string }
-  | { type: 'aside:cancel'; threadId: string };
+  | { type: 'aside:cancel'; threadId: string }
+  /** Interpersonal sessions (#319): try the last moment again. */
+  | { type: 'replay' };
 
 export interface ScenarioInfo {
   id: EntityId;

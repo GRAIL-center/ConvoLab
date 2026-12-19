@@ -41,16 +41,23 @@ function makeManager(overrides: Record<string, unknown> = {}) {
     id: 'sess-1',
     startedAt: new Date(),
     messages: [],
-    scenario: null,
+    scenario: {
+      id: 'scn-1',
+      slug: 'interpersonal-friend-cancels',
+      name: 'A friend who keeps cancelling',
+      description: 'Tell a close friend that the cancelled plans have started to hurt.',
+      audience: 'interpersonal',
+      partnerPersona: 'Maya, a close friend',
+      partnerSystemPrompt: 'You are Maya.',
+      coachSystemPrompt: 'Coach the opener on turn 1.',
+    },
     invitation: null,
     invitationId: null,
     userId: 'user-1',
-    customKind: 'interpersonal_v1',
-    customScenarioName: 'Cancelled Plans',
-    customDescription: 'Bring up an issue with friend: ...',
-    customPartnerPersona: 'Maya, a friend',
-    customPartnerPrompt: 'You are Maya.',
-    customCoachPrompt: 'Coach the opener on turn 1.',
+    customDescription: null,
+    customPartnerPersona: null,
+    customPartnerPrompt: null,
+    customCoachPrompt: null,
     // The model snapshot fields select the fake provider for each lane.
     studyPartnerModel: 'fake:partner',
     studyCoachModel: 'fake:coach',
@@ -154,10 +161,74 @@ describe('interpersonal conversation turns', () => {
   });
 });
 
-describe('study sessions are unchanged', () => {
-  it('runs no safety check and no coach on a user-opened first turn', async () => {
+describe('replay a moment', () => {
+  it('sets aside the last exchange, keeps the coach note, and tells the next coach call', async () => {
+    const { manager, sent, session } = makeManager();
+    await manager.handleUserMessage('Maya, you always cancel on me.');
+    await settle();
+    const before = (session.messages as { id: string; role: string }[]).map((m) => m.role);
+    expect(before).toEqual(expect.arrayContaining(['user', 'partner', 'coach']));
+
+    await manager.handleReplay();
+    const done = sent.find((m) => m.type === 'replay:done') as
+      | { removedIds: string[]; attempt: string }
+      | undefined;
+    expect(done?.attempt).toBe('Maya, you always cancel on me.');
+    expect(done?.removedIds).toHaveLength(2);
+    // The user turn and the partner reply are marked, not deleted.
+    for (const id of done?.removedIds ?? []) {
+      expect(updateMessage).toHaveBeenCalledWith(id, {
+        metadata: expect.objectContaining({ replacedAt: expect.any(String) }),
+      });
+    }
+    const roles = (session.messages as { role: string }[]).map((m) => m.role);
+    expect(roles).toEqual(['coach']);
+
+    // The retry is turn 1 again: coached, not scored.
+    sent.length = 0;
+    await manager.handleUserMessage('Maya, I missed you on Friday. How have you been?');
+    await settle();
+    expect(types(sent)).toContain('coach:done');
+    expect(types(sent)).not.toContain('score:update');
+  });
+
+  it('refuses when there is no answered turn yet', async () => {
+    const { manager, sent } = makeManager();
+    await manager.handleReplay();
+    expect(sent.at(-1)).toMatchObject({ type: 'error', recoverable: true });
+    expect(updateMessage).not.toHaveBeenCalled();
+  });
+
+  it('is not available outside interpersonal sessions', async () => {
+    const { manager, sent } = makeManager({
+      scenario: {
+        id: 'g1',
+        slug: 'general-progressive-male',
+        audience: 'general',
+        name: 'Joshua Moore',
+        description: 'x',
+        partnerPersona: 'Joshua Moore',
+        partnerSystemPrompt: 'You are Joshua.',
+        coachSystemPrompt: 'Coach.',
+      },
+    });
+    await manager.handleUserMessage('Hi Joshua, what do you think about healthcare?');
+    await settle();
+    sent.length = 0;
+    await manager.handleReplay();
+    expect(sent.at(-1)).toMatchObject({ type: 'error' });
+    expect(updateMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('sessions outside interpersonal practice are unchanged', () => {
+  it('study session: no safety check, no replay, no coach on a user-opened first turn', async () => {
     const { manager, sent, usageLog } = makeManager({
-      customKind: undefined,
+      scenario: null,
+      customDescription: 'Study topic: Healthcare',
+      customPartnerPersona: 'Mark Johnson',
+      customPartnerPrompt: 'You are Mark.',
+      customCoachPrompt: 'Coach.',
       studySource: 'qualtrics_prolific',
       studyCondition: 1,
       studyCoachEnabled: true,
@@ -174,14 +245,22 @@ describe('study sessions are unchanged', () => {
     });
   });
 
-  it('a stray customKind on a study session does not switch interpersonal on', async () => {
+  it('general (partisan) scenario: no safety check and no turn-1 coach', async () => {
     const { manager, sent } = makeManager({
-      studySource: 'qualtrics_prolific',
-      studyCondition: 1,
-      studyCoachEnabled: true,
+      scenario: {
+        id: 'g1',
+        slug: 'general-progressive-male',
+        audience: 'general',
+        name: 'Joshua Moore',
+        description: 'x',
+        partnerPersona: 'Joshua Moore',
+        partnerSystemPrompt: 'You are Joshua.',
+        coachSystemPrompt: 'Coach.',
+      },
     });
     await manager.handleUserMessage('I am scared of him, honestly.');
     await settle();
     expect(types(sent)).not.toContain('safety:pause');
+    expect(types(sent)).not.toContain('coach:done');
   });
 });

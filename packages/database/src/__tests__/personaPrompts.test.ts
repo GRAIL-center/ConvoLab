@@ -200,6 +200,12 @@ describe('supplied persona prompts', () => {
       'general-populist-male',
       'general-populist-female',
       'difficult-coworker',
+      'interpersonal-friend-cancels',
+      'interpersonal-household-load',
+      'interpersonal-teen-phone',
+      'interpersonal-boss-workload',
+      'interpersonal-parent-comments',
+      'interpersonal-roommate-chores',
     ]);
   });
 

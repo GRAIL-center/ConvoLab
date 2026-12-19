@@ -1,18 +1,14 @@
 import { streamCompletion } from '../../llm/registry.js';
 import type { TokenUsage } from '../../llm/types.js';
-import { type Intake, renderIntakeBrief } from './intake.js';
 
 /**
  * Safety layer for interpersonal practice, separate from the coach.
  *
- * Two checks, one classifier prompt:
- * - Intake: before elaboration. A hit means no role-play is created and the
- *   user sees the support screen. FAILS CLOSED: if the classifier errors or
- *   times out, the user is asked to try again and nothing is created.
- * - Each user turn in conversation, with the history. A hit pauses the
- *   role-play (the partner does not answer that turn) and shows the same
- *   support screen. FAILS OPEN: a classifier error lets the turn through and
- *   is logged. Flagged for Hanna to confirm (PR for #319).
+ * Each user turn of an interpersonal persona conversation is classified, with
+ * the recent history as context. A hit pauses the role-play (the partner, the
+ * coach and the scorer do not answer that turn) and the client shows a support
+ * screen. FAILS OPEN: a classifier error lets the turn through and is logged.
+ * Flagged for Hanna to confirm (PR #320).
  *
  * Only categories are logged. The text never is.
  */
@@ -100,11 +96,6 @@ async function classify(
     clearTimeout(timeout);
   }
   return { ...parseSafetyVerdict(text), usage };
-}
-
-/** Intake check. Throws on classifier failure: the caller fails closed. */
-export function classifyIntake(intake: Intake, model = safetyModel()): Promise<SafetyCheckResult> {
-  return classify(model, `INTAKE FORM (stage: intake)\n\n${renderIntakeBrief(intake)}`);
 }
 
 export interface TurnForSafety {

@@ -1,8 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
-import { verifyDraft } from '../../lib/interpersonal/draft.js';
-import { interpersonalSessionFields } from '../../lib/interpersonal/session.js';
 import { parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
@@ -82,20 +80,10 @@ export const sessionRouter = router({
               coachPrompt: z.string(),
             })
             .optional(),
-          // Option 3: Interpersonal practice (#319), a signed draft from
-          // interpersonal.prepare. Staff and admins only.
-          interpersonalDraft: z.string().max(40_000).optional(),
         })
-        .refine(
-          (data) =>
-            data.scenarioId ||
-            data.interpersonalDraft ||
-            (data.customDescription && data.elaborated),
-          {
-            message:
-              'Either scenarioId, interpersonalDraft, or customDescription+elaborated must be provided',
-          }
-        )
+        .refine((data) => data.scenarioId || (data.customDescription && data.elaborated), {
+          message: 'Either scenarioId or customDescription+elaborated must be provided',
+        })
     )
     .mutation(async ({ ctx, input }) => {
       // Get quota preset
@@ -116,7 +104,7 @@ export const sessionRouter = router({
       if (input.scenarioId) {
 				const scenario = await ctx.prisma.scenario.findUnique({
 					where: { id: input.scenarioId } as ScenarioWhereUnique,
-					select: { id: true, name: true, slug: true },
+					select: { id: true, name: true, slug: true, audience: true },
 				});
 
         if (!scenario) {
@@ -124,6 +112,14 @@ export const sessionRouter = router({
             code: 'NOT_FOUND',
             message: 'Scenario not found',
           });
+        }
+        // Interpersonal personas (#319): staff quick-start only for now.
+        if (
+          scenario.audience === 'interpersonal' &&
+          ctx.user.role !== 'ADMIN' &&
+          ctx.user.role !== 'STAFF'
+        ) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Scenario not available' });
         }
 
         const invitation = await ctx.prisma.invitation.create({
@@ -159,51 +155,6 @@ export const sessionRouter = router({
           { userId: ctx.user.id, sessionId }
         );
 
-        return { sessionId };
-      }
-
-      // Interpersonal path (#319): prompts come only from a server-signed draft.
-      if (input.interpersonalDraft) {
-        if (ctx.user.role !== 'ADMIN' && ctx.user.role !== 'STAFF') {
-          throw new TRPCError({ code: 'FORBIDDEN' });
-        }
-        const draft = verifyDraft(input.interpersonalDraft);
-        if (!draft) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'This scenario has expired. Please prepare it again.',
-          });
-        }
-        const invitation = await ctx.prisma.invitation.create({
-          data: {
-            token: generateToken(),
-            label: `Staff quick-start: ${draft.name}`,
-            allowCustomScenario: true,
-            quota: { tokens: quota.tokens, label: preset.label },
-            usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-            expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-            createdById: ctx.user.id,
-            linkedUserId: ctx.user.id,
-            claimedAt: new Date(),
-          },
-        });
-        const sessionId = await createSession({
-          userId: ctx.user.id,
-          invitationId: invitation.id,
-          status: 'ACTIVE',
-          ...interpersonalSessionFields(draft),
-        } as Parameters<typeof createSession>[0]);
-        await track(
-          ctx.prisma,
-          TelemetryEvents.CONVERSATION_STARTED,
-          {
-            scenarioSlug: 'interpersonal',
-            isCustom: true,
-            source: 'staff_quickstart',
-            templateId: draft.intake.templateId ?? null,
-          },
-          { userId: ctx.user.id, sessionId }
-        );
         return { sessionId };
       }
 

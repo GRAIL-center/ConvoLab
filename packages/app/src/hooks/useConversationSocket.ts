@@ -126,14 +126,16 @@ type ServerMessage =
 	| { type: "error"; code: string; message: string; recoverable: boolean }
 	| { type: "quota:warning"; remaining: number; total: number }
 	| { type: "quota:exhausted" }
-	| { type: "safety:pause"; category: string; userMessageId: EntityId };
+	| { type: "safety:pause"; category: string; userMessageId: EntityId }
+	| { type: "replay:done"; removedIds: EntityId[]; attempt: string };
 
 type ClientMessage =
 	| { type: "message"; content: string }
 	| { type: "ping" }
 	| { type: "resume"; afterMessageId?: EntityId }
 	| { type: "aside:start"; content: string; threadId: string }
-	| { type: "aside:cancel"; threadId: string };
+	| { type: "aside:cancel"; threadId: string }
+	| { type: "replay" };
 
 export type ConnectionStatus =
 	| "connecting"
@@ -173,6 +175,10 @@ interface UseConversationSocketResult {
 	/** Interpersonal safety pause category, or null (#319). */
 	safetyPause: string | null;
 	dismissSafetyPause: () => void;
+	/** Interpersonal sessions (#319): set aside the last exchange to try it again. */
+	replayLastMoment: () => void;
+	/** What the user wrote before replaying, shown as a reference until they send. */
+	replayedAttempt: string | null;
 	// Aside state
 	asideMessages: AsideMessage[];
 	isAsideStreaming: boolean;
@@ -242,6 +248,7 @@ export function useConversationSocket(
 	// Interpersonal sessions (#319): the category of the turn the safety layer
 	// paused, until the user dismisses the support screen.
 	const [safetyPause, setSafetyPause] = useState<string | null>(null);
+	const [replayedAttempt, setReplayedAttempt] = useState<string | null>(null);
 	const [error, setError] = useState<ConversationError | null>(null);
 	const [lappScores, setLappScores] = useState<Map<string, LappScore>>(
 		new Map(),
@@ -315,6 +322,7 @@ export function useConversationSocket(
 				isOptimistic: true,
 			};
 			setMessages((prev) => [...prev, userMessage]);
+			setReplayedAttempt(null);
 
 			if (send({ type: "message", content: content.trim() })) {
 				// Show the typing dots straight away; without them the participant
@@ -333,6 +341,11 @@ export function useConversationSocket(
 		},
 		[send],
 	);
+
+	const replayLastMoment = useCallback(() => {
+		if (isStreamingRef.current) return;
+		send({ type: "replay" });
+	}, [send]);
 
 	const startAside = useCallback(
 		(question: string): string => {
@@ -919,6 +932,43 @@ export function useConversationSocket(
 						});
 						break;
 
+					case "replay:done": {
+						// Mirror the server: the last main-thread user turn and the
+						// partner reply after it leave the conversation. Coach notes stay.
+						// Matched by position too, because a turn the scorer never saw
+						// (turn 1) still carries its optimistic client id.
+						const removed = new Set(msg.removedIds.map(String));
+						setMessages((prev) => {
+							let last = -1;
+							for (let i = prev.length - 1; i >= 0; i--) {
+								if (
+									prev[i].role === "user" &&
+									(prev[i].messageType ?? "main") === "main"
+								) {
+									last = i;
+									break;
+								}
+							}
+							return prev.filter(
+								(m, i) =>
+									!removed.has(String(m.id)) &&
+									!(
+										last >= 0 &&
+										i >= last &&
+										(m.messageType ?? "main") === "main" &&
+										(m.role === "user" || m.role === "partner")
+									),
+							);
+						});
+						setLappScores((prev) => {
+							const next = new Map(prev);
+							for (const id of removed) next.delete(id);
+							return next;
+						});
+						setReplayedAttempt(msg.attempt);
+						break;
+					}
+
 					case "safety:pause":
 						// The partner will not answer this turn: end the wait like
 						// quota:exhausted does, and show the support screen.
@@ -1015,6 +1065,8 @@ export function useConversationSocket(
 		lappScores,
 		safetyPause,
 		dismissSafetyPause: () => setSafetyPause(null),
+		replayLastMoment,
+		replayedAttempt,
 		// Aside state
 		asideMessages,
 		isAsideStreaming,

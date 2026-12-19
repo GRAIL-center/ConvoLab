@@ -180,6 +180,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     lappScores,
     safetyPause,
     dismissSafetyPause,
+    replayLastMoment,
+    replayedAttempt,
     asideMessages,
     isAsideStreaming,
     startAside,
@@ -300,6 +302,16 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // participant's own first message, so a lone opener does not make the page
   // behave as though the conversation is under way.
   const hasParticipantMessage = mainMessages.some((m) => m.role === 'user');
+  // Replay a moment (interpersonal personas, #319): once the partner has
+  // answered, the user can set that exchange aside and try it again.
+  const lastMain = mainMessages.at(-1);
+  const canReplay =
+    scenario?.interpersonal === true &&
+    !isStreaming &&
+    status === 'connected' &&
+    lastMain?.role === 'partner' &&
+    !lastMain.isStreaming &&
+    !!lastMain.content;
   const railsVisible = hasActivatedRails || hasParticipantMessage || tourKeepsRails;
   // The composer floats in the middle of an empty pane and docks to the bottom
   // once there is something to read above it. A partner opener is something to
@@ -677,6 +689,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 {/* No reply countdown: pilot participants found "N replies left" stressful
                     (3 Nov 2026). The locked button says the survey opens later instead. */}
                 <span>{surveyUnlocked ? 'Finish whenever you are ready' : ''}</span>
+                {canReplay && <ReplayButton onClick={replayLastMoment} partnerName={shortName} />}
                 {isStudySession && (
                   <button
                     type="button"
@@ -698,6 +711,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   </button>
                 )}
               </div>
+              {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
               <div
                 data-tour="composer"
                 className="pointer-events-auto flex items-end gap-2 rounded-[22px] border border-[#d8d3c8] bg-[#f6f4ee] p-3 shadow-sm dark:border-[#34312c] dark:bg-[#1b1a17]"
@@ -757,6 +771,16 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </div>
 
           <div className={mobileView === 'coach' ? 'hidden' : 'md:hidden'}>
+            {(canReplay || replayedAttempt) && (
+              <div className="space-y-2 px-3 pt-2">
+                {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
+                {canReplay && (
+                  <div className="flex justify-end">
+                    <ReplayButton onClick={replayLastMoment} partnerName={shortName} />
+                  </div>
+                )}
+              </div>
+            )}
             <MobileMessageInput
               onSendPartner={(content) => {
                 activateRails(content);
@@ -860,6 +884,30 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Replay a moment (#319): set aside the last exchange and try it again. */
+function ReplayButton({ onClick, partnerName }: { onClick: () => void; partnerName: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Take back your last reply and ${partnerName}'s answer, and try that moment again`}
+      className="inline-flex items-center gap-1.5 rounded-full border border-[#d8d3c8] px-3 py-1.5 text-sm font-medium text-[#5f5a51] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
+    >
+      <span aria-hidden="true">↺</span> Try that again
+    </button>
+  );
+}
+
+/** What the user wrote before replaying, kept in view until they send again. */
+function ReplayedAttempt({ text }: { text: string }) {
+  return (
+    <div className="mb-3 rounded-xl border border-dashed border-[#d8d3c8] bg-[#fbfaf6] px-3 py-2 text-sm text-[#6a655c] dark:border-[#34312c] dark:bg-[#1b1a17] dark:text-[#9d9890]">
+      <span className="font-medium">Your first try:</span> “{text}”{' '}
+      <span>Say it differently this time.</span>
     </div>
   );
 }

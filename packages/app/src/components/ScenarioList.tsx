@@ -9,13 +9,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CustomScenarioForm, type ElaboratedScenario } from './CustomScenarioForm';
-import { InterpersonalIntake } from './interpersonal/InterpersonalIntake';
 
 interface Scenario {
   id: number | string;
   name: string;
   description: string | null;
   partnerPersona: string;
+  audience?: string | null;
 }
 
 interface Preset {
@@ -165,17 +165,6 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
     elaborated: ElaboratedScenario;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Staff and admins get the guided interpersonal intake (#319); other
-  // signed-in users keep the free-text form until Hanna decides otherwise.
-  const { data: authData } = useQuery(trpc.auth.me.queryOptions());
-  const role = authData?.user?.role;
-  const isStaff = role === 'ADMIN' || role === 'STAFF';
-  const [interpersonal, setInterpersonal] = useState<{
-    draft: string;
-    name: string;
-    persona: string;
-  } | null>(null);
-  const chosen = interpersonal ?? confirmedScenario?.elaborated ?? null;
 
   const { data: presets, isLoading: presetsLoading } = useQuery(
     trpc.invitation.getPresets.queryOptions()
@@ -197,13 +186,8 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   };
 
   const handleStart = () => {
-    if (!selectedPreset) return;
+    if (!selectedPreset || !confirmedScenario) return;
     setError(null);
-    if (interpersonal) {
-      startSession.mutate({ presetName: selectedPreset, interpersonalDraft: interpersonal.draft });
-      return;
-    }
-    if (!confirmedScenario) return;
     startSession.mutate({
       presetName: selectedPreset,
       customDescription: confirmedScenario.description,
@@ -213,7 +197,6 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
 
   const handleBack = () => {
     setConfirmedScenario(null);
-    setInterpersonal(null);
     setSelectedPreset(null);
   };
 
@@ -244,19 +227,11 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
       tabIndex={-1}
     >
       <div
-        className={`rounded-2xl shadow-2xl w-full mx-3 p-5 sm:mx-4 sm:p-6 max-h-[92dvh] overflow-y-auto
+        className="rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6
                       bg-white dark:bg-[rgba(40,40,40,0.98)]
-                      border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.12)] ${
-                        isStaff && !chosen ? 'max-w-2xl' : 'max-w-lg'
-                      }`}
+                      border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.12)]"
       >
-        {!chosen && isStaff ? (
-          <InterpersonalIntake
-            onStart={(draft, preview) => setInterpersonal({ draft, ...preview })}
-            onCancel={onClose}
-            startLabel="Next"
-          />
-        ) : !chosen ? (
+        {!confirmedScenario ? (
           <CustomScenarioForm
             onConfirm={handleConfirm}
             onCancel={onClose}
@@ -273,9 +248,11 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
                 Your conversation partner:
               </p>
               <p className="text-sm font-semibold text-gray-900 dark:text-[#EBEBEB]">
-                {chosen.name}
+                {confirmedScenario.elaborated.name}
               </p>
-              <p className="text-sm text-gray-600 dark:text-[#B5B5B5] mt-1">{chosen.persona}</p>
+              <p className="text-sm text-gray-600 dark:text-[#B5B5B5] mt-1">
+                {confirmedScenario.elaborated.persona}
+              </p>
               <button
                 type="button"
                 onClick={handleBack}
@@ -348,12 +325,25 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   );
 }
 
+/** Personal-conversation personas (#319) after the political scenarios. */
+function personasLast(a: Scenario, b: Scenario): number {
+  return Number(a.audience === 'interpersonal') - Number(b.audience === 'interpersonal');
+}
+
 export function ScenarioList() {
   const trpc = useTRPC();
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  const { data: scenarios, isLoading, isError } = useQuery(trpc.scenario.list.queryOptions());
+  // Interpersonal personas (#319) are offered to staff only for now.
+  const { data: authData } = useQuery(trpc.auth.me.queryOptions());
+  const isStaff = authData?.user?.role === 'ADMIN' || authData?.user?.role === 'STAFF';
+  const listInput = isStaff ? { includeInterpersonal: true } : undefined;
+  const {
+    data: scenarios,
+    isLoading,
+    isError,
+  } = useQuery(trpc.scenario.list.queryOptions(listInput));
 
   if (isLoading) {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">Loading scenarios...</p>;
@@ -374,7 +364,7 @@ export function ScenarioList() {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(scenarios as Scenario[]).map((scenario) => (
+        {[...(scenarios as Scenario[])].sort(personasLast).map((scenario) => (
           <button
             key={scenario.id}
             type="button"
@@ -386,6 +376,11 @@ export function ScenarioList() {
                        hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
                        shadow-sm"
           >
+            {scenario.audience === 'interpersonal' && (
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[rgba(60,140,130,1)] dark:text-[rgba(134,199,194,0.9)]">
+                Personal conversation · staff preview
+              </p>
+            )}
             <h2 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">
               {scenario.name}
             </h2>

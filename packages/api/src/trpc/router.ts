@@ -1,7 +1,6 @@
 import { router } from './procedures.js';
 import { authRouter } from './routers/auth.js';
 import { feedbackRouter } from './routers/feedback.js';
-import { interpersonalRouter } from './routers/interpersonal.js';
 import { invitationRouter } from './routers/invitation.js';
 import { observationRouter } from './routers/observation.js';
 import { practiceRouter } from './routers/practice.js';
@@ -14,7 +13,6 @@ import { userRouter } from './routers/user.js';
 export const appRouter = router({
   auth: authRouter,
   feedback: feedbackRouter,
-  interpersonal: interpersonalRouter,
   invitation: invitationRouter,
   observation: observationRouter,
   practice: practiceRouter,

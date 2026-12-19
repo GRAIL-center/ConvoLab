@@ -5,8 +5,6 @@ import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
 import { issueAuthToken } from '../../lib/authToken.js';
 import { elaborateDescription } from '../../lib/elaborate.js';
-import { verifyDraft } from '../../lib/interpersonal/draft.js';
-import { interpersonalSessionFields } from '../../lib/interpersonal/session.js';
 import { getInvitationQuotaStatus, parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
@@ -126,21 +124,10 @@ export const invitationRouter = router({
             coachPrompt: z.string(),
           })
           .optional(),
-        // Interpersonal practice (#319): a signed draft from interpersonal.prepare.
-        interpersonalDraft: z.string().max(40_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const invitation = await getValidInvitation(ctx.prisma, input.token);
-      const isOpenCustom = invitation.allowCustomScenario && !invitation.scenarioId;
-      const draft =
-        input.interpersonalDraft && isOpenCustom ? verifyDraft(input.interpersonalDraft) : null;
-      if (input.interpersonalDraft && !draft) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'This scenario has expired. Please prepare it again.',
-        });
-      }
 
       // Check if already claimed by a different user
       if (invitation.linkedUserId && invitation.linkedUserId !== ctx.userId) {
@@ -155,7 +142,7 @@ export const invitationRouter = router({
 
       // Validate custom description requirement
       if (invitation.allowCustomScenario && !invitation.scenarioId && !alreadyClaimed) {
-        if (!input.customDescription && !draft) {
+        if (!input.customDescription) {
           throw new TRPCError({
             code: 'BAD_REQUEST',
             message: 'Custom description is required for this invitation',
@@ -171,14 +158,7 @@ export const invitationRouter = router({
         coachPrompt: string;
       } | null = null;
 
-      if (!alreadyClaimed && draft) {
-        elaborationResult = {
-          name: draft.name,
-          persona: draft.persona,
-          partnerPrompt: draft.partnerPrompt,
-          coachPrompt: draft.coachPrompt,
-        };
-      } else if (!alreadyClaimed && input.customDescription) {
+      if (!alreadyClaimed && input.customDescription) {
         if (input.elaborated) {
           // Use pre-elaborated prompts from preview flow
           elaborationResult = input.elaborated;
@@ -317,9 +297,6 @@ export const invitationRouter = router({
           customPartnerPersona: elaborationResult?.persona,
           customPartnerPrompt: elaborationResult?.partnerPrompt,
           customCoachPrompt: elaborationResult?.coachPrompt,
-          // Interpersonal sessions overwrite the custom fields with the
-          // verified draft and add customKind/customIntake (#319).
-          ...(draft ? interpersonalSessionFields(draft) : {}),
         } as any);
         sessionId = createdId as any;
         await track(
@@ -371,9 +348,7 @@ export const invitationRouter = router({
           ? {
               name: elaborationResult.name,
               persona: elaborationResult.persona,
-              description: draft
-                ? interpersonalSessionFields(draft).customDescription
-                : input.customDescription,
+              description: input.customDescription,
             }
           : undefined,
       };

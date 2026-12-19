@@ -34,8 +34,6 @@ export const TelemetryEvents = {
   USER_AUTHENTICATED: 'user_authenticated',
   USER_MERGED: 'user_merged',
   AI_REFUSAL: 'ai_refusal',
-  /** Interpersonal safety screen hit (#319). Properties: stage, category. Never text. */
-  SAFETY_TRIGGER: 'safety_trigger',
   PAGE_VIEWED: 'page_viewed',
   CTA_CLICKED: 'cta_clicked',
   STUDY_REENTRY_BLOCKED: 'study_reentry_blocked',
