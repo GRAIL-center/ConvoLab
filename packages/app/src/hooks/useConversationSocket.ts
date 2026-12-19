@@ -19,6 +19,21 @@ export interface ScenarioInfo {
 	name: string;
 	description: string;
 	partnerPersona: string;
+	/** Interpersonal practice session (#319): no partisan starters. */
+	interpersonal?: boolean;
+	/** The partner's first name, when known (interpersonal sessions). */
+	partnerName?: string;
+	/** Interpersonal sessions (#319): the "Before you start" questions. */
+	setup?: {
+		done: boolean;
+		questions: {
+			id: string;
+			label: string;
+			hint?: string;
+			options: { value: string; label: string }[];
+			defaultValue: string;
+		}[];
+	};
 	/** Scene-setting text for the empty conversation; absent for non-partisan scenarios. */
 	intro?: { heading: string; body: string };
 }
@@ -121,14 +136,23 @@ type ServerMessage =
 	| { type: "aside:error"; threadId: string; error: string }
 	| { type: "error"; code: string; message: string; recoverable: boolean }
 	| { type: "quota:warning"; remaining: number; total: number }
-	| { type: "quota:exhausted" };
+	| { type: "quota:exhausted" }
+	| { type: "safety:pause"; category: string; userMessageId: EntityId }
+	| { type: "replay:done"; removedIds: EntityId[]; attempt: string }
+	| {
+			type: "setup:done";
+			setup: Record<string, string>;
+			intro: { heading: string; body: string };
+	  };
 
 type ClientMessage =
 	| { type: "message"; content: string }
 	| { type: "ping" }
 	| { type: "resume"; afterMessageId?: EntityId }
 	| { type: "aside:start"; content: string; threadId: string }
-	| { type: "aside:cancel"; threadId: string };
+	| { type: "aside:cancel"; threadId: string }
+	| { type: "replay" }
+	| { type: "setup"; answers: Record<string, string> };
 
 export type ConnectionStatus =
 	| "connecting"
@@ -165,6 +189,15 @@ interface UseConversationSocketResult {
 	error: ConversationError | null;
 	// LAPP scores keyed by userMessageId
 	lappScores: Map<string, LappScore>;
+	/** Interpersonal safety pause category, or null (#319). */
+	safetyPause: string | null;
+	dismissSafetyPause: () => void;
+	/** Interpersonal sessions (#319): set aside the last exchange to try it again. */
+	replayLastMoment: () => void;
+	/** What the user wrote before replaying, shown as a reference until they send. */
+	replayedAttempt: string | null;
+	/** Interpersonal sessions (#319): send the "Before you start" answers. */
+	sendSetup: (answers: Record<string, string>) => void;
 	// Aside state
 	asideMessages: AsideMessage[];
 	isAsideStreaming: boolean;
@@ -231,6 +264,10 @@ export function useConversationSocket(
 		"partner" | "coach" | null
 	>(null);
 	const [quota, setQuota] = useState<QuotaState | null>(null);
+	// Interpersonal sessions (#319): the category of the turn the safety layer
+	// paused, until the user dismisses the support screen.
+	const [safetyPause, setSafetyPause] = useState<string | null>(null);
+	const [replayedAttempt, setReplayedAttempt] = useState<string | null>(null);
 	const [error, setError] = useState<ConversationError | null>(null);
 	const [lappScores, setLappScores] = useState<Map<string, LappScore>>(
 		new Map(),
@@ -304,6 +341,7 @@ export function useConversationSocket(
 				isOptimistic: true,
 			};
 			setMessages((prev) => [...prev, userMessage]);
+			setReplayedAttempt(null);
 
 			if (send({ type: "message", content: content.trim() })) {
 				// Show the typing dots straight away; without them the participant
@@ -322,6 +360,18 @@ export function useConversationSocket(
 		},
 		[send],
 	);
+
+	const sendSetup = useCallback(
+		(answers: Record<string, string>) => {
+			send({ type: "setup", answers });
+		},
+		[send],
+	);
+
+	const replayLastMoment = useCallback(() => {
+		if (isStreamingRef.current) return;
+		send({ type: "replay" });
+	}, [send]);
 
 	const startAside = useCallback(
 		(question: string): string => {
@@ -908,6 +958,70 @@ export function useConversationSocket(
 						});
 						break;
 
+					case "setup:done":
+						setScenario((prev) =>
+							prev?.setup
+								? {
+										...prev,
+										intro: msg.intro,
+										setup: { ...prev.setup, done: true },
+									}
+								: prev,
+						);
+						break;
+
+					case "replay:done": {
+						// Mirror the server: the last main-thread user turn and the
+						// partner reply after it leave the conversation. Coach notes stay.
+						// Matched by position too, because a turn the scorer never saw
+						// (turn 1) still carries its optimistic client id.
+						const removed = new Set(msg.removedIds.map(String));
+						setMessages((prev) => {
+							let last = -1;
+							for (let i = prev.length - 1; i >= 0; i--) {
+								if (
+									prev[i].role === "user" &&
+									(prev[i].messageType ?? "main") === "main"
+								) {
+									last = i;
+									break;
+								}
+							}
+							return prev.filter(
+								(m, i) =>
+									!removed.has(String(m.id)) &&
+									!(
+										last >= 0 &&
+										i >= last &&
+										(m.messageType ?? "main") === "main" &&
+										(m.role === "user" || m.role === "partner")
+									),
+							);
+						});
+						setLappScores((prev) => {
+							const next = new Map(prev);
+							for (const id of removed) next.delete(id);
+							return next;
+						});
+						setReplayedAttempt(msg.attempt);
+						break;
+					}
+
+					case "safety:pause":
+						// The partner will not answer this turn: end the wait like
+						// quota:exhausted does, and show the support screen.
+						setSafetyPause(msg.category);
+						if (awaitingPartnerRef.current) {
+							awaitingPartnerRef.current = false;
+							setIsStreaming(false);
+							setStreamingRole(null);
+							setMessages((prev) => {
+								const i = lastStreamingIndex(prev, "partner");
+								return i !== -1 && !prev[i].content ? removeAt(prev, i) : prev;
+							});
+						}
+						break;
+
 					case "quota:exhausted":
 						setQuota((prev) =>
 							prev
@@ -987,6 +1101,11 @@ export function useConversationSocket(
 		quota,
 		error,
 		lappScores,
+		safetyPause,
+		dismissSafetyPause: () => setSafetyPause(null),
+		replayLastMoment,
+		replayedAttempt,
+		sendSetup,
 		// Aside state
 		asideMessages,
 		isAsideStreaming,

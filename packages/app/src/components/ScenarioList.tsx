@@ -15,6 +15,7 @@ interface Scenario {
   name: string;
   description: string | null;
   partnerPersona: string;
+  audience?: string | null;
 }
 
 interface Preset {
@@ -324,12 +325,25 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   );
 }
 
+/** Personal-conversation personas (#319) after the political scenarios. */
+function personasLast(a: Scenario, b: Scenario): number {
+  return Number(a.audience === 'interpersonal') - Number(b.audience === 'interpersonal');
+}
+
 export function ScenarioList() {
   const trpc = useTRPC();
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  const { data: scenarios, isLoading, isError } = useQuery(trpc.scenario.list.queryOptions());
+  // Interpersonal personas (#319) are offered to staff only for now.
+  const { data: authData } = useQuery(trpc.auth.me.queryOptions());
+  const isStaff = authData?.user?.role === 'ADMIN' || authData?.user?.role === 'STAFF';
+  const listInput = isStaff ? { includeInterpersonal: true } : undefined;
+  const {
+    data: scenarios,
+    isLoading,
+    isError,
+  } = useQuery(trpc.scenario.list.queryOptions(listInput));
 
   if (isLoading) {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">Loading scenarios...</p>;
@@ -350,7 +364,7 @@ export function ScenarioList() {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(scenarios as Scenario[]).map((scenario) => (
+        {[...(scenarios as Scenario[])].sort(personasLast).map((scenario) => (
           <button
             key={scenario.id}
             type="button"
@@ -362,6 +376,11 @@ export function ScenarioList() {
                        hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
                        shadow-sm"
           >
+            {scenario.audience === 'interpersonal' && (
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[rgba(60,140,130,1)] dark:text-[rgba(134,199,194,0.9)]">
+                Personal conversation · staff preview
+              </p>
+            )}
             <h2 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">
               {scenario.name}
             </h2>

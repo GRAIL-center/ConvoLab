@@ -104,7 +104,7 @@ export const sessionRouter = router({
       if (input.scenarioId) {
 				const scenario = await ctx.prisma.scenario.findUnique({
 					where: { id: input.scenarioId } as ScenarioWhereUnique,
-					select: { id: true, name: true, slug: true },
+					select: { id: true, name: true, slug: true, audience: true },
 				});
 
         if (!scenario) {
@@ -112,6 +112,14 @@ export const sessionRouter = router({
             code: 'NOT_FOUND',
             message: 'Scenario not found',
           });
+        }
+        // Interpersonal personas (#319): staff quick-start only for now.
+        if (
+          scenario.audience === 'interpersonal' &&
+          ctx.user.role !== 'ADMIN' &&
+          ctx.user.role !== 'STAFF'
+        ) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Scenario not available' });
         }
 
         const invitation = await ctx.prisma.invitation.create({

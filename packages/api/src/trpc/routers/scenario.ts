@@ -6,7 +6,17 @@ import { publicProcedure, router } from '../procedures.js';
 
 export const scenarioRouter = router({
   list: publicProcedure
-    .input(z.object({ includePilot: z.boolean().optional() }).optional())
+    .input(
+      z
+        .object({
+          includePilot: z.boolean().optional(),
+          // Interpersonal personas (#319) are for staff quick-start and
+          // invitations only until Hanna decides otherwise; callers that
+          // offer them ask explicitly.
+          includeInterpersonal: z.boolean().optional(),
+        })
+        .optional()
+    )
     .query(async ({ ctx, input }) => {
       const scenarios = await ctx.prisma.scenario.findMany({
         where: { isActive: true },
@@ -24,7 +34,11 @@ export const scenarioRouter = router({
       // are reached through the study flow, not the picker. Research views that
       // need them (invitations) ask explicitly. Filtered here rather than in the
       // query so scenario records created before the field existed still list.
-      return input?.includePilot ? scenarios : scenarios.filter((s) => s.audience !== 'pilot');
+      return scenarios.filter(
+        (s) =>
+          (input?.includePilot || s.audience !== 'pilot') &&
+          (input?.includeInterpersonal || s.audience !== 'interpersonal')
+      );
     }),
 
   get: publicProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
