@@ -142,8 +142,14 @@ type ServerMessage =
 	| {
 			type: "setup:done";
 			setup: Record<string, string>;
+			partnerName?: string;
+			name?: string;
+			partnerPersona?: string;
 			intro: { heading: string; body: string };
-	  };
+	  }
+	| { type: "setup:refused"; reason: string }
+	| { type: "setup:retry" }
+	| { type: "setup:support"; category: string };
 
 type ClientMessage =
 	| { type: "message"; content: string }
@@ -152,7 +158,12 @@ type ClientMessage =
 	| { type: "aside:start"; content: string; threadId: string }
 	| { type: "aside:cancel"; threadId: string }
 	| { type: "replay" }
-	| { type: "setup"; answers: Record<string, string> };
+	| {
+			type: "setup";
+			answers: Record<string, string>;
+			situation?: string;
+			partnerName?: string;
+	  };
 
 export type ConnectionStatus =
 	| "connecting"
@@ -197,7 +208,14 @@ interface UseConversationSocketResult {
 	/** What the user wrote before replaying, shown as a reference until they send. */
 	replayedAttempt: string | null;
 	/** Interpersonal sessions (#319): send the "Before you start" answers. */
-	sendSetup: (answers: Record<string, string>) => void;
+	sendSetup: (
+		answers: Record<string, string>,
+		own?: { situation: string; partnerName?: string },
+	) => void;
+	/** True while the server sets up the persona (rewriting it can take ~15 s). */
+	isSettingUp: boolean;
+	/** Why the user's own description could not be used, if it could not. */
+	setupNotice: string | null;
 	// Aside state
 	asideMessages: AsideMessage[];
 	isAsideStreaming: boolean;
@@ -268,6 +286,8 @@ export function useConversationSocket(
 	// paused, until the user dismisses the support screen.
 	const [safetyPause, setSafetyPause] = useState<string | null>(null);
 	const [replayedAttempt, setReplayedAttempt] = useState<string | null>(null);
+	const [isSettingUp, setIsSettingUp] = useState(false);
+	const [setupNotice, setSetupNotice] = useState<string | null>(null);
 	const [error, setError] = useState<ConversationError | null>(null);
 	const [lappScores, setLappScores] = useState<Map<string, LappScore>>(
 		new Map(),
@@ -362,8 +382,12 @@ export function useConversationSocket(
 	);
 
 	const sendSetup = useCallback(
-		(answers: Record<string, string>) => {
-			send({ type: "setup", answers });
+		(
+			answers: Record<string, string>,
+			own?: { situation: string; partnerName?: string },
+		) => {
+			setSetupNotice(null);
+			if (send({ type: "setup", answers, ...own })) setIsSettingUp(true);
 		},
 		[send],
 	);
@@ -959,15 +983,36 @@ export function useConversationSocket(
 						break;
 
 					case "setup:done":
+						setIsSettingUp(false);
 						setScenario((prev) =>
 							prev?.setup
 								? {
 										...prev,
+										partnerName: msg.partnerName ?? prev.partnerName,
+										name: msg.name ?? prev.name,
+										partnerPersona: msg.partnerPersona ?? prev.partnerPersona,
 										intro: msg.intro,
 										setup: { ...prev.setup, done: true },
 									}
 								: prev,
 						);
+						break;
+
+					case "setup:refused":
+						setIsSettingUp(false);
+						setSetupNotice(msg.reason);
+						break;
+
+					case "setup:retry":
+						setIsSettingUp(false);
+						setSetupNotice(
+							"We couldn't check your description just now. Please try again in a moment.",
+						);
+						break;
+
+					case "setup:support":
+						setIsSettingUp(false);
+						setSafetyPause(msg.category);
 						break;
 
 					case "replay:done": {
@@ -1106,6 +1151,8 @@ export function useConversationSocket(
 		replayLastMoment,
 		replayedAttempt,
 		sendSetup,
+		isSettingUp,
+		setupNotice,
 		// Aside state
 		asideMessages,
 		isAsideStreaming,

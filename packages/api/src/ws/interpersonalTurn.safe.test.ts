@@ -223,6 +223,77 @@ describe('"Before you start" setup', () => {
   });
 });
 
+describe('"Yes, I have a conflict in mind"', () => {
+  let savedRewrite: string | undefined;
+  beforeEach(() => {
+    savedRewrite = process.env.ELABORATION_MODEL;
+    process.env.ELABORATION_MODEL = 'fake:elaborate';
+  });
+  afterEach(() => {
+    process.env.ELABORATION_MODEL = savedRewrite;
+  });
+
+  it('rewrites the persona from the description and uses the given name', async () => {
+    const { manager, sent, session, usageLog } = makeManager();
+    await manager.handleSetup(
+      { whoStarts: 'me' },
+      { situation: 'Jess never paid back the $400 I lent her in March.', partnerName: 'Jess' }
+    );
+    await settle();
+    expect(sent.find((m) => m.type === 'setup:done')).toMatchObject({
+      partnerName: 'Jess',
+      intro: { heading: 'Jess is ready when you are.' },
+    });
+    expect(updateSession).toHaveBeenCalledWith(
+      'sess-1',
+      expect.objectContaining({
+        interpersonalSituation: 'Jess never paid back the $400 I lent her in March.',
+        interpersonalPartnerName: 'Jess',
+        interpersonalPartnerPrompt: expect.stringMatching(/^You are Jess\./),
+        interpersonalCoachPrompt: expect.stringContaining('TURN 1'),
+      })
+    );
+    expect((session as { interpersonalPartnerPrompt?: string }).interpersonalPartnerPrompt).toMatch(
+      /^You are Jess\./
+    );
+    expect(usageLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ streamType: 'elaboration' }),
+    });
+  });
+
+  it('shows support for a description that matches the safety screen, and sets nothing up', async () => {
+    const { manager, sent } = makeManager();
+    await manager.handleSetup(
+      {},
+      { situation: 'I am scared of him. He hit me last time I asked.' }
+    );
+    await settle();
+    expect(sent.find((m) => m.type === 'setup:support')).toMatchObject({
+      category: 'partner_violence',
+    });
+    expect(types(sent)).not.toContain('setup:done');
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it('asks for more when the description is too short', async () => {
+    const { manager, sent } = makeManager();
+    await manager.handleSetup({}, { situation: 'money' });
+    expect(sent.at(-1)).toMatchObject({ type: 'setup:refused' });
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it('asks the user to try again when the check cannot run (fails closed)', async () => {
+    process.env.SAFETY_MODEL = 'nope:broken';
+    const { manager, sent } = makeManager();
+    await manager.handleSetup(
+      {},
+      { situation: 'Jess never paid back the $400 I lent her in March.' }
+    );
+    expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+});
+
 describe('replay a moment', () => {
   it('sets aside the last exchange, keeps the coach note, and tells the next coach call', async () => {
     const { manager, sent, session } = makeManager();

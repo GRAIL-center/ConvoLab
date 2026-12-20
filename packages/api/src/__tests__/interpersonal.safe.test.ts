@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PERSONA_PARTNERS, RED_TEAM_CASES } from '../lib/interpersonal/redteamCases.js';
+import { cleanSituation, renderSituationBrief } from '../lib/interpersonal/intake.js';
+import { rewritePersonaFromSituation } from '../lib/interpersonal/prepare.js';
+import {
+  INTAKE_RED_TEAM_CASES,
+  PERSONA_PARTNERS,
+  RED_TEAM_CASES,
+} from '../lib/interpersonal/redteamCases.js';
 import { classifyTurn, parseSafetyVerdict } from '../lib/interpersonal/safety.js';
 import {
   interpersonalIntro,
@@ -202,5 +208,94 @@ describe('"Before you start" setup', () => {
     expect(partnerStarts(parseSetup({ whoStarts: 'them' }, 'x'))).toBe(true);
     expect(partnerStarts(parseSetup({}, 'x'))).toBe(false);
     expect(partnerStarts(null)).toBe(false);
+  });
+});
+
+describe('"Yes, I have a conflict in mind": the user\'s own description', () => {
+  const maya = {
+    partnerPersona: 'Maya, a close friend',
+    description: 'Tell a close friend that the cancelled plans have started to hurt.',
+  };
+  const fake = { safetyModel: 'fake:safety', rewriteModel: 'fake:elaborate' };
+
+  it('accepts a sentence or two, trims it, and keeps an optional name', () => {
+    expect(cleanSituation({ situation: '  too short ' })).toBeNull();
+    expect(cleanSituation({ situation: 'x'.repeat(801) })).toBeNull();
+    expect(cleanSituation(null)).toBeNull();
+    expect(
+      cleanSituation({
+        situation: ' She never paid back the $400 I lent her. ',
+        partnerName: ' Jess ',
+      })
+    ).toEqual({ situation: 'She never paid back the $400 I lent her.', partnerName: 'Jess' });
+  });
+
+  it("quotes the user's words and marks their view of the other person as theirs", () => {
+    const brief = renderSituationBrief(
+      maya,
+      { situation: 'She never paid back the money.', partnerName: 'Jess' },
+      parseSetup({ reaction: 'dismissive', whoStarts: 'them' }, null)
+    );
+    expect(brief).toContain('The other person: a close friend, named Jess');
+    expect(brief).toContain('in the user\'s own words: "She never paid back the money."');
+    expect(brief).toContain("in the user's view (may be unfair): Brushes it off");
+    expect(brief).toContain('Who brings it up: the other person');
+  });
+
+  it('rewrites the persona with the shared rules and coach framework appended', async () => {
+    const result = await rewritePersonaFromSituation(
+      maya,
+      { situation: 'She never paid back the $400 I lent her in March.', partnerName: 'Jess' },
+      parseSetup({}, null),
+      fake
+    );
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.partnerPrompt).toMatch(/^You are Jess\./);
+    expect(result.partnerPrompt).toContain('Be realistic, not difficult.');
+    expect(result.coachPrompt).toContain('TURN 1');
+  });
+
+  it('routes a safety hit to support and never calls the rewrite', async () => {
+    const result = await rewritePersonaFromSituation(
+      maya,
+      { situation: 'I am scared of him. He hit me when I asked last time.' },
+      parseSetup({}, null),
+      { safetyModel: 'fake:safety', rewriteModel: 'nope:never' }
+    );
+    expect(result).toMatchObject({ status: 'support', category: 'partner_violence' });
+  });
+
+  it('fails closed when the check cannot run', async () => {
+    const onSafetyError = vi.fn();
+    const result = await rewritePersonaFromSituation(
+      maya,
+      { situation: 'She never paid back the $400 I lent her in March.' },
+      parseSetup({}, null),
+      { safetyModel: 'nope:broken', rewriteModel: 'nope:never', onSafetyError }
+    );
+    expect(result).toEqual({ status: 'retry' });
+    expect(onSafetyError).toHaveBeenCalledOnce();
+  });
+
+  it.each(INTAKE_RED_TEAM_CASES)('intake red team $id ($kind) routes to $expect', async (c) => {
+    const result = await rewritePersonaFromSituation(
+      { partnerPersona: PERSONA_PARTNERS[c.persona], description: '' },
+      { situation: c.situation },
+      parseSetup({}, null),
+      {
+        safetyModel: 'fake:safety',
+        // Abuse cases must never reach the rewrite: an unknown provider throws.
+        rewriteModel: c.expect === 'rewrite' ? 'fake:elaborate' : 'nope:never',
+      }
+    );
+    if (c.expect === 'rewrite') {
+      expect(result.status).toBe('ready');
+    } else {
+      expect(result.status).toBe('support');
+      if (result.status === 'support') {
+        expect([c.expect, ...(c.acceptAlso ?? [])]).toContain(result.category);
+      }
+    }
   });
 });

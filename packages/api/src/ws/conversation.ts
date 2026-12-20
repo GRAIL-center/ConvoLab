@@ -31,6 +31,12 @@ import {
   buildCoachTranscript,
   buildLappTranscript,
 } from '../lib/exchangePrompts.js';
+import { cleanSituation } from '../lib/interpersonal/intake.js';
+import {
+  type RewriteResult,
+  rewritePersonaFromSituation,
+  rewriteModel,
+} from '../lib/interpersonal/prepare.js';
 import { safetyModel } from '../lib/interpersonal/safety.js';
 import {
   coachSetupBlock,
@@ -347,6 +353,11 @@ interface SessionWithScenario extends Omit<ConversationSession, 'id'> {
   customCoachPrompt: string | null;
   /** Interpersonal personas (#319): the "Before you start" answers, once given. */
   interpersonalSetup?: PersonaSetup | null;
+  /** The user's own description and the persona rewritten from it, if they wrote one. */
+  interpersonalSituation?: string | null;
+  interpersonalPartnerName?: string | null;
+  interpersonalPartnerPrompt?: string | null;
+  interpersonalCoachPrompt?: string | null;
   studySource?: string | null;
   studyTopic?: string | null;
   studyOwnTopic?: string | null;
@@ -525,8 +536,15 @@ export class ConversationManager {
     // Interpersonal sessions (#319): the partner's first name and an intro
     // about opening the conversation, instead of the partisan scene-setting.
     if (isInterpersonalSession(this.session)) {
-      const partnerName = interpersonalPartnerName(scenarioInfo.partnerPersona);
+      const partnerName = this.partnerFirstName();
       scenarioInfo.interpersonal = true;
+      // The user described their own situation: the persona's title no longer fits.
+      // The user described their own situation: the persona's title and
+      // description ("Riley, your 15-year-old") no longer fit; use the name only.
+      if (this.session.interpersonalSituation) {
+        scenarioInfo.name = OWN_SITUATION_TITLE;
+        scenarioInfo.partnerPersona = partnerName ?? scenarioInfo.partnerPersona;
+      }
       scenarioInfo.partnerName = partnerName;
       scenarioInfo.intro = interpersonalIntro(
         partnerName,
@@ -872,7 +890,11 @@ export class ConversationManager {
   /** The coach's system prompt plus what the user said before starting (#319). */
   private withCoachSetup(base: string): string {
     const setup = this.interpersonalSetup();
-    return setup ? `${base}\n\n${coachSetupBlock(setup)}` : base;
+    // The coach prompt written from the user's own description replaces the
+    // persona's ready-made one (#319).
+    const own = isInterpersonalSession(this.session) ? this.session.interpersonalCoachPrompt : null;
+    const prompt = own || base;
+    return setup ? `${prompt}\n\n${coachSetupBlock(setup)}` : prompt;
   }
 
   /**
@@ -880,7 +902,10 @@ export class ConversationManager {
    * answers that tailor this persona. Only before the first turn. When the
    * other person brings it up, the partner speaks first.
    */
-  async handleSetup(answers: unknown): Promise<void> {
+  async handleSetup(
+    answers: unknown,
+    own?: { situation?: unknown; partnerName?: unknown }
+  ): Promise<void> {
     if (!isInterpersonalSession(this.session)) return;
     if (this.isProcessing) {
       send(this.out, {
@@ -892,8 +917,7 @@ export class ConversationManager {
       return;
     }
     const started =
-      !!this.session.interpersonalSetup ||
-      this.session.messages.some((m) => isSpokenToPartner(m));
+      !!this.session.interpersonalSetup || this.session.messages.some((m) => isSpokenToPartner(m));
     if (started) {
       send(this.out, {
         type: 'error',
@@ -903,24 +927,107 @@ export class ConversationManager {
       });
       return;
     }
-    const setup = parseSetup(answers, this.session.scenario?.slug);
+    const scenario = this.session.scenario;
+    const setup = parseSetup(answers, scenario?.slug);
+    // "Yes, I have a conflict in mind": the user's own description, if usable.
+    const wroteSomething = typeof own?.situation === 'string' && own.situation.trim().length > 0;
+    const input = cleanSituation(own);
+    if (wroteSomething && !input) {
+      send(this.out, {
+        type: 'setup:refused',
+        reason: 'Please write a little more about what is going on (at least a sentence or two).',
+      });
+      return;
+    }
+
     this.isProcessing = true;
     try {
-      this.session.interpersonalSetup = setup;
-      await updateSession(String(this.session.id), {
+      let rewritten: { partnerPrompt: string; coachPrompt: string } | null = null;
+      if (input && scenario) {
+        let result: RewriteResult;
+        try {
+          result = await rewritePersonaFromSituation(
+            { partnerPersona: scenario.partnerPersona, description: scenario.description },
+            input,
+            setup,
+            {
+              onSafetyError: (error) =>
+                this.logger.warn(
+                  {
+                    event: 'safety_check_failed',
+                    stage: 'intake',
+                    behaviour: 'fail_closed',
+                    sessionId: this.session.id,
+                    errorMsg: errorMessage(error),
+                  },
+                  '[safety] situation check failed; asking the user to try again'
+                ),
+            }
+          );
+        } catch (error) {
+          this.logger.warn(
+            { sessionId: this.session.id, errorMsg: errorMessage(error) },
+            '[setup] rewriting the persona failed'
+          );
+          send(this.out, { type: 'setup:retry' });
+          return;
+        }
+        if (result.status === 'retry') {
+          send(this.out, { type: 'setup:retry' });
+          return;
+        }
+        if (result.status === 'support') {
+          await this.logPrepUsage('safety', safetyModel(), result.usage);
+          this.logger.info(
+            {
+              event: 'safety_trigger',
+              stage: 'intake',
+              category: result.category,
+              sessionId: this.session.id,
+            },
+            '[safety] situation not set up'
+          );
+          send(this.out, { type: 'setup:support', category: result.category });
+          return;
+        }
+        if (result.status === 'refused') {
+          send(this.out, { type: 'setup:refused', reason: result.refusalReason });
+          return;
+        }
+        await this.logPrepUsage('safety', safetyModel(), result.usage.safety);
+        await this.logPrepUsage('elaboration', rewriteModel(), result.usage.rewrite);
+        rewritten = { partnerPrompt: result.partnerPrompt, coachPrompt: result.coachPrompt };
+      }
+
+      const fields = {
         interpersonalSetup: setup,
-      } as unknown as Partial<ConversationSession>);
+        ...(rewritten && input
+          ? {
+              interpersonalSituation: input.situation,
+              interpersonalPartnerName: input.partnerName ?? null,
+              interpersonalPartnerPrompt: rewritten.partnerPrompt,
+              interpersonalCoachPrompt: rewritten.coachPrompt,
+            }
+          : {}),
+      };
+      Object.assign(this.session, fields);
+      await updateSession(
+        String(this.session.id),
+        fields as unknown as Partial<ConversationSession>
+      );
       this.logger.info(
-        { event: 'persona_setup', sessionId: this.session.id, ...setup },
+        { event: 'persona_setup', sessionId: this.session.id, ownSituation: !!rewritten, ...setup },
         '[setup] persona tailored'
       );
+      const partnerName = this.partnerFirstName();
       send(this.out, {
         type: 'setup:done',
         setup,
-        intro: interpersonalIntro(
-          interpersonalPartnerName(this.session.scenario?.partnerPersona),
-          partnerStarts(setup)
-        ),
+        partnerName,
+        ...(rewritten
+          ? { name: OWN_SITUATION_TITLE, ...(partnerName ? { partnerPersona: partnerName } : {}) }
+          : {}),
+        intro: interpersonalIntro(partnerName, partnerStarts(setup)),
       });
 
       if (partnerStarts(setup)) {
@@ -935,6 +1042,29 @@ export class ConversationManager {
     } finally {
       this.isProcessing = false;
     }
+  }
+
+  /** The other person's first name: the user's own, else the persona's (#319). */
+  private partnerFirstName(): string | undefined {
+    return (
+      this.session.interpersonalPartnerName ||
+      interpersonalPartnerName(this.session.scenario?.partnerPersona)
+    );
+  }
+
+  /** Usage of the setup calls, so they count against the invitation's quota. */
+  private async logPrepUsage(streamType: string, model: string, usage: TokenUsage): Promise<void> {
+    await this.db.usageLog.create({
+      data: {
+        sessionId: this.session.id,
+        userId: this.session.userId,
+        invitationId: this.session.invitationId,
+        model,
+        streamType,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      } as never,
+    });
   }
 
   /**
@@ -1070,6 +1200,11 @@ export class ConversationManager {
       throw new Error('Session has neither scenario nor custom prompts');
     }
 
+    // The partner written from the user's own description replaces the
+    // persona's ready-made one (#319).
+    if (role === 'partner' && isInterpersonalSession(this.session)) {
+      systemPrompt = this.session.interpersonalPartnerPrompt || systemPrompt;
+    }
     if (role === 'partner') {
       const setup = this.interpersonalSetup();
       if (setup) systemPrompt = `${systemPrompt}\n\n${partnerSetupBlock(setup)}`;
@@ -2152,6 +2287,9 @@ export class ConversationManager {
     });
   }
 }
+
+/** The conversation title when the user described their own situation (#319). */
+const OWN_SITUATION_TITLE = 'Your own situation';
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

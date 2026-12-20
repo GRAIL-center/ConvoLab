@@ -168,7 +168,10 @@ export async function registerWebSocketHandler(fastify: FastifyInstance): Promis
             break;
 
           case 'setup':
-            await manager.handleSetup(message.answers);
+            await manager.handleSetup(message.answers, {
+              situation: message.situation,
+              partnerName: message.partnerName,
+            });
             break;
 
           default:

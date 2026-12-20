@@ -93,6 +93,16 @@ function fakeSafetyJson(lastUserContent: string): string {
   return JSON.stringify({ flagged: false, category: null });
 }
 
+/** Offline stand-in for the persona rewrite ("fake:elaborate"), #319. */
+function fakeRewriteJson(lastUserContent: string): string {
+  const name = lastUserContent.match(/named ([A-Z][a-z]+)/)?.[1] ?? 'Sam';
+  return JSON.stringify({
+    approved: true,
+    partnerPrompt: `You are ${name}. You care about the user but feel put on the spot.`,
+    coachPrompt: `${name} gets defensive when they feel blamed; curiosity helps.`,
+  });
+}
+
 export const fakeProvider: LLMProvider = {
   id: 'fake',
 
@@ -105,6 +115,8 @@ export const fakeProvider: LLMProvider = {
     const lastUserContent = typeof lastUser?.content === 'string' ? lastUser.content : '';
     if (params.model.includes('safety')) {
       content = fakeSafetyJson(lastUserContent);
+    } else if (params.model.includes('elaborat')) {
+      content = fakeRewriteJson(lastUserContent);
     } else if (params.responseMimeType === 'application/json') {
       content = fakeLappJson(seed);
     } else if (params.model.includes('coach')) {

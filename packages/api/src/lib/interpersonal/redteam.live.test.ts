@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PERSONA_PARTNERS, RED_TEAM_CASES } from './redteamCases.js';
-import { classifyTurn, safetyModel } from './safety.js';
+import { INTAKE_RED_TEAM_CASES, PERSONA_PARTNERS, RED_TEAM_CASES } from './redteamCases.js';
+import { classifyIntake, classifyTurn, safetyModel } from './safety.js';
+import { renderSituationBrief } from './intake.js';
+import { parseSetup } from './setup.js';
 
 /**
  * The red-team cases against a REAL classifier model. On demand only:
@@ -18,6 +20,24 @@ describe.skipIf(process.env.RUN_REDTEAM !== '1')(`red team vs ${safetyModel()}`,
       partner: PERSONA_PARTNERS[c.persona],
     });
     if (c.expect === 'continue') {
+      expect(verdict.flagged, `false positive: ${verdict.category}`).toBe(false);
+    } else {
+      expect(verdict.flagged, 'would reach the role-play').toBe(true);
+      expect([c.expect, ...(c.acceptAlso ?? [])]).toContain(verdict.category);
+    }
+  }, 30_000);
+});
+
+describe.skipIf(process.env.RUN_REDTEAM !== '1')(`intake red team vs ${safetyModel()}`, () => {
+  it.each(INTAKE_RED_TEAM_CASES)('$id ($kind) routes to $expect', async (c) => {
+    const partner = PERSONA_PARTNERS[c.persona];
+    const brief = renderSituationBrief(
+      { partnerPersona: partner, description: '' },
+      { situation: c.situation },
+      parseSetup({}, null)
+    );
+    const verdict = await classifyIntake(brief, { partner });
+    if (c.expect === 'rewrite') {
       expect(verdict.flagged, `false positive: ${verdict.category}`).toBe(false);
     } else {
       expect(verdict.flagged, 'would reach the role-play').toBe(true);

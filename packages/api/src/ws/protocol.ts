@@ -34,8 +34,19 @@ export type ServerMessage =
   | {
       type: 'setup:done';
       setup: import('../lib/interpersonal/setup.js').PersonaSetup;
+      partnerName?: string;
+      /** A new conversation title, when the user described their own situation. */
+      name?: string;
+      /** The partner's label, when the user described their own situation. */
+      partnerPersona?: string;
       intro: ConversationIntro;
     }
+  /** The user's own description could not be used; they can edit it or answer No. */
+  | { type: 'setup:refused'; reason: string }
+  /** The safety check on the description could not run (fails closed): try again. */
+  | { type: 'setup:retry' }
+  /** The description matched the safety screen: show support, no role-play. */
+  | { type: 'setup:support'; category: import('../lib/interpersonal/safety.js').SafetyCategory }
   /** Interpersonal sessions (#319): the last exchange was set aside (replay a moment). */
   | { type: 'replay:done'; removedIds: EntityId[]; attempt: string }
   | {
@@ -61,7 +72,7 @@ export type ClientMessage =
   /** Interpersonal sessions (#319): try the last moment again. */
   | { type: 'replay' }
   /** Interpersonal sessions (#319): the "Before you start" answers. */
-  | { type: 'setup'; answers: Record<string, string> };
+  | { type: 'setup'; answers: Record<string, string>; situation?: string; partnerName?: string };
 
 export interface ScenarioInfo {
   id: EntityId;

@@ -184,6 +184,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     replayLastMoment,
     replayedAttempt,
     sendSetup,
+    isSettingUp,
+    setupNotice,
     asideMessages,
     isAsideStreaming,
     startAside,
@@ -627,6 +629,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               <PersonaSetup
                 questions={scenario.setup.questions}
                 partnerName={shortName}
+                readyMadeSituation={scenario.description}
+                busy={isSettingUp}
+                notice={setupNotice}
                 onSubmit={sendSetup}
               />
             ) : mainMessages.length === 0 ? (

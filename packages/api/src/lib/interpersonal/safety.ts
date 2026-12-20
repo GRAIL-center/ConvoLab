@@ -98,6 +98,27 @@ async function classify(
   return { ...parseSafetyVerdict(text), usage };
 }
 
+/**
+ * The user's own description of their situation ("Yes, I have a conflict in
+ * mind"), before the persona is rewritten from it. Throws on classifier
+ * failure: the caller fails closed.
+ */
+export function classifyIntake(
+  brief: string,
+  options: { model?: string; partner?: string } = {}
+): Promise<SafetyCheckResult> {
+  return classify(
+    options.model ?? safetyModel(),
+    [
+      'SITUATION DESCRIPTION (stage: before the role-play). The user describes the real situation they want to practise.',
+      ...(options.partner?.trim()
+        ? [`The person they will practise with is: ${options.partner.trim()}.`]
+        : []),
+      brief,
+    ].join('\n\n')
+  );
+}
+
 export interface TurnForSafety {
   role: string;
   content: string;

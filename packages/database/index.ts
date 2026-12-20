@@ -773,6 +773,15 @@ export {
   seedReferenceData,
   seedTestData,
 } from './seed/seedDatabase.js';
+// Interpersonal personas (#319): the shared partner rules and coach framework,
+// so a persona the API rewrites from the user's own description gets exactly
+// the same guardrails as the seeded ones.
+export {
+  buildInterpersonalCoachPrompt,
+  buildInterpersonalPartnerPrompt,
+  INTERPERSONAL_COACH_FRAMEWORK,
+  INTERPERSONAL_PARTNER_RULES,
+} from './seed/interpersonalScenarios.js';
 export {
   computeContentHash,
   currentSeedVersion,
