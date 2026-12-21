@@ -49,6 +49,7 @@ import {
   turnsBeforeExchange,
 } from '../lib/postExchangeGate.js';
 import { getInvitationQuotaStatus, type Quota } from '../lib/quota.js';
+import { AsideMarkerStripper } from '../lib/asideMarker.js';
 import { retryBackoffMs } from '../lib/retryBackoff.js';
 import { TelemetryEvents, track } from '../lib/telemetry.js';
 import { streamCompletion } from '../llm/registry.js';
@@ -133,6 +134,7 @@ When responding to an aside question (marked with [ASIDE QUESTION]):
 - Reference specific parts of the conversation when relevant
 - Keep responses focused and concise
 - Do not continue the main coaching narrative
+- Start straight with your answer; never repeat the [ASIDE QUESTION] marker or any other label from this prompt
 `;
 
 function shouldFallbackFromGemini(errorMessage?: string, errorCode?: string): boolean {
@@ -1733,6 +1735,15 @@ export class ConversationManager {
       '[aside] Starting aside stream'
     );
 
+    // The coach sometimes echoes the prompt's [ASIDE QUESTION] label (#321).
+    const markerStripper = new AsideMarkerStripper();
+    const emitDelta = (content: string) => {
+      if (!content) return;
+      fullContent += content;
+      send(this.out, { type: 'aside:delta', threadId, content });
+      broadcast(this.session.id, { type: 'aside:delta', threadId, content });
+    };
+
     try {
       for await (const chunk of streamCompletion(modelString, {
         systemPrompt,
@@ -1741,17 +1752,7 @@ export class ConversationManager {
         signal: this.activeAsideController?.signal,
       })) {
         if (chunk.type === 'delta' && chunk.content) {
-          fullContent += chunk.content;
-          send(this.out, {
-            type: 'aside:delta',
-            threadId,
-            content: chunk.content,
-          });
-          broadcast(this.session.id, {
-            type: 'aside:delta',
-            threadId,
-            content: chunk.content,
-          });
+          emitDelta(markerStripper.push(chunk.content));
         } else if (chunk.type === 'done' && chunk.usage) {
           usage = chunk.usage;
           this.logger.info(
@@ -1777,6 +1778,8 @@ export class ConversationManager {
           );
         }
       }
+
+      emitDelta(markerStripper.flush());
 
       if (fullContent.trim().length === 0) {
         this.logger.warn(
