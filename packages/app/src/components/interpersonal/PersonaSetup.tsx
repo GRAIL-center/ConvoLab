@@ -16,7 +16,12 @@ export interface SetupQuestion {
   hint?: string;
   options: { value: string; label: string }[];
   defaultValue: string;
+  /** "Something else…" (value OTHER) opens a short answer in the user's own words. */
+  allowOther?: boolean;
 }
+
+const OTHER = 'other';
+const OTHER_MAX = 150;
 
 const SITUATION_MIN = 20;
 const SITUATION_MAX = 800;
@@ -185,6 +190,21 @@ export function PersonaSetup({
                     </option>
                   ))}
                 </select>
+                {q.allowOther && answers[q.id] === OTHER && (
+                  <input
+                    aria-label={`${q.label} In your own words`}
+                    value={answers[`${q.id}Other`] ?? ''}
+                    onChange={(e) =>
+                      setAnswers((prev) => ({ ...prev, [`${q.id}Other`]: e.target.value }))
+                    }
+                    maxLength={OTHER_MAX}
+                    disabled={busy}
+                    placeholder="In your own words"
+                    // biome-ignore lint/a11y/noAutofocus: the box appears because the user just asked for it
+                    autoFocus
+                    className={fieldClass}
+                  />
+                )}
                 {q.hint && <p className="mt-1 text-xs text-[#8c877d]">{q.hint}</p>}
                 {q.id === 'outcome' && answers.outcome === 'admit_wrong' && (
                   <p className="mt-1 text-xs text-[#6a655c] dark:text-[#9d9890]">

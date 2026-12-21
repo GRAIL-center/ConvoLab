@@ -1,4 +1,4 @@
-import { type PersonaSetup, setupQuestions } from './setup.js';
+import { answerText, type PersonaSetup } from './setup.js';
 
 /**
  * "Do you have a particular conflict in mind?" (#319, Hanna 19 Dec 2026).
@@ -52,24 +52,25 @@ export function cleanSituation(input: unknown): SituationInput | null {
   return { situation: text, ...(name ? { partnerName: name } : {}) };
 }
 
-function setupLabel(id: keyof PersonaSetup, value: string): string {
-  const q = setupQuestions(null).find((x) => x.id === id);
-  return q?.options.find((o) => o.value === value)?.label ?? value;
-}
-
-/** What the safety classifier and the rewriting model read. */
+/**
+ * What the safety classifier and the rewriting model read. With no
+ * description (the user answered No but wrote "Something else" answers), it
+ * carries just those answers, for the safety check.
+ */
 export function renderSituationBrief(
   persona: PersonaContext,
-  input: SituationInput,
+  input: SituationInput | null,
   setup: PersonaSetup
 ): string {
   const relationship = persona.partnerPersona.split(',').slice(1).join(',').trim();
   return [
-    `The other person: ${relationship || persona.partnerPersona}${input.partnerName ? `, named ${input.partnerName}` : ''}`,
-    `What is going on, in the user's own words: "${input.situation}"`,
+    `The other person: ${relationship || persona.partnerPersona}${input?.partnerName ? `, named ${input.partnerName}` : ''}`,
+    ...(input ? [`What is going on, in the user's own words: "${input.situation}"`] : []),
     `Who brings it up: ${setup.whoStarts === 'them' ? 'the other person' : 'the user'}`,
-    `Talked about before: ${setupLabel('history', setup.history)}`,
-    `How the other person usually reacts, in the user's view (may be unfair): ${setupLabel('reaction', setup.reaction)}`,
-    `What the user guesses is going on for the other person: ${setupLabel('theirSide', setup.theirSide)}`,
+    `Talked about before: ${answerText(setup, 'history')}`,
+    `How the other person usually reacts, in the user's view (may be unfair): ${answerText(setup, 'reaction')}`,
+    `What the user guesses is going on for the other person: ${answerText(setup, 'theirSide')}`,
+    `What the user is most worried about: ${answerText(setup, 'worry')}`,
+    `What a good outcome looks like to the user: ${answerText(setup, 'outcome')}`,
   ].join('\n');
 }

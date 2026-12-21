@@ -72,7 +72,7 @@ function makeManager(overrides: Record<string, unknown> = {}) {
     session as never,
     logger as never
   );
-  return { manager, sent, usageLog, session };
+  return { manager, sent, usageLog, session, logger };
 }
 
 const types = (sent: Sent[]) => sent.map((m) => m.type);
@@ -289,6 +289,43 @@ describe('"Yes, I have a conflict in mind"', () => {
       {},
       { situation: 'Jess never paid back the $400 I lent her in March.' }
     );
+    expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('"Something else" answers on the ready-made path', () => {
+  it('checks them, stores them, and never logs the words', async () => {
+    const { manager, sent, usageLog, logger } = makeManager();
+    await manager.handleSetup({ worry: 'other', worryOther: 'that she cries and I feel awful' });
+    await settle();
+    expect(sent.find((m) => m.type === 'setup:done')).toBeTruthy();
+    expect(updateSession).toHaveBeenCalledWith('sess-1', {
+      interpersonalSetup: expect.objectContaining({
+        worry: 'other',
+        other: { worry: 'that she cries and I feel awful' },
+      }),
+    });
+    expect(usageLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ streamType: 'safety' }),
+    });
+    expect(JSON.stringify(logger.info.mock.calls)).not.toContain('she cries');
+  });
+
+  it('shows support and sets nothing up when the words match the safety screen', async () => {
+    const { manager, sent } = makeManager();
+    await manager.handleSetup({ reaction: 'other', reactionOther: 'he hits me when he is angry' });
+    await settle();
+    expect(sent.find((m) => m.type === 'setup:support')).toMatchObject({
+      category: 'partner_violence',
+    });
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it('asks to try again when the check cannot run (fails closed)', async () => {
+    process.env.SAFETY_MODEL = 'nope:broken';
+    const { manager, sent } = makeManager();
+    await manager.handleSetup({ worry: 'other', worryOther: 'that it gets awkward' });
     expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
     expect(updateSession).not.toHaveBeenCalled();
   });

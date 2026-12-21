@@ -33,6 +33,7 @@ import {
 } from '../lib/exchangePrompts.js';
 import { cleanSituation } from '../lib/interpersonal/intake.js';
 import {
+  checkSetupWords,
   type RewriteResult,
   rewritePersonaFromSituation,
   rewriteModel,
@@ -997,6 +998,44 @@ export class ConversationManager {
         await this.logPrepUsage('safety', safetyModel(), result.usage.safety);
         await this.logPrepUsage('elaboration', rewriteModel(), result.usage.rewrite);
         rewritten = { partnerPrompt: result.partnerPrompt, coachPrompt: result.coachPrompt };
+      } else if (scenario) {
+        // Ready-made situation, but "Something else" answers in the user's own
+        // words: same safety check, also fail closed.
+        const check = await checkSetupWords(
+          { partnerPersona: scenario.partnerPersona, description: scenario.description },
+          setup,
+          {
+            onSafetyError: (error) =>
+              this.logger.warn(
+                {
+                  event: 'safety_check_failed',
+                  stage: 'intake',
+                  behaviour: 'fail_closed',
+                  sessionId: this.session.id,
+                  errorMsg: errorMessage(error),
+                },
+                '[safety] setup answers check failed; asking the user to try again'
+              ),
+          }
+        );
+        if (check.status === 'retry') {
+          send(this.out, { type: 'setup:retry' });
+          return;
+        }
+        if (check.usage) await this.logPrepUsage('safety', safetyModel(), check.usage);
+        if (check.status === 'support') {
+          this.logger.info(
+            {
+              event: 'safety_trigger',
+              stage: 'intake',
+              category: check.category,
+              sessionId: this.session.id,
+            },
+            '[safety] setup answers not used'
+          );
+          send(this.out, { type: 'setup:support', category: check.category });
+          return;
+        }
       }
 
       const fields = {
@@ -1016,7 +1055,14 @@ export class ConversationManager {
         fields as unknown as Partial<ConversationSession>
       );
       this.logger.info(
-        { event: 'persona_setup', sessionId: this.session.id, ownSituation: !!rewritten, ...setup },
+        {
+          event: 'persona_setup',
+          sessionId: this.session.id,
+          ownSituation: !!rewritten,
+          // Choices only: the user's own words are never logged.
+          ...Object.fromEntries(Object.entries(setup).filter(([key]) => key !== 'other')),
+          ownWords: Object.keys(setup.other ?? {}),
+        },
         '[setup] persona tailored'
       );
       const partnerName = this.partnerFirstName();

@@ -7,7 +7,7 @@ import type { TokenUsage } from '../../llm/types.js';
 import { type PersonaContext, renderSituationBrief, type SituationInput } from './intake.js';
 import { SITUATION_REWRITE_PROMPT } from './prompts.js';
 import { classifyIntake, type SafetyCategory } from './safety.js';
-import type { PersonaSetup } from './setup.js';
+import { type PersonaSetup, setupOwnWords } from './setup.js';
 
 /**
  * "Yes, I have a conflict in mind" (#319): safety screen on the user's text
@@ -122,4 +122,35 @@ export async function rewritePersonaFromSituation(
     coachPrompt: buildInterpersonalCoachPrompt(result.coachPrompt),
     usage: { safety: screen.usage, rewrite: usage },
   };
+}
+
+export type WordsCheck =
+  | { status: 'ok'; usage: TokenUsage | null }
+  | { status: 'support'; category: SafetyCategory; usage: TokenUsage }
+  | { status: 'retry' };
+
+/**
+ * "No, use the ready-made situation", but with "Something else" answers in the
+ * user's own words: those words get the same safety check as a description
+ * (fails closed). Nothing to check means nothing is called.
+ */
+export async function checkSetupWords(
+  persona: PersonaContext,
+  setup: PersonaSetup,
+  deps: RewriteDeps = {}
+): Promise<WordsCheck> {
+  if (setupOwnWords(setup).length === 0) return { status: 'ok', usage: null };
+  try {
+    const screen = await classifyIntake(renderSituationBrief(persona, null, setup), {
+      model: deps.safetyModel,
+      partner: persona.partnerPersona,
+    });
+    if (screen.flagged && screen.category) {
+      return { status: 'support', category: screen.category, usage: screen.usage };
+    }
+    return { status: 'ok', usage: screen.usage };
+  } catch (error) {
+    deps.onSafetyError?.(error);
+    return { status: 'retry' };
+  }
 }

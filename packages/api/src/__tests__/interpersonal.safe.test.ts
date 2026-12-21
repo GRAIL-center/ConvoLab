@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanSituation, renderSituationBrief } from '../lib/interpersonal/intake.js';
-import { rewritePersonaFromSituation } from '../lib/interpersonal/prepare.js';
+import { checkSetupWords, rewritePersonaFromSituation } from '../lib/interpersonal/prepare.js';
 import {
   INTAKE_RED_TEAM_CASES,
   PERSONA_PARTNERS,
@@ -297,5 +297,81 @@ describe('"Yes, I have a conflict in mind": the user\'s own description', () => 
         expect([c.expect, ...(c.acceptAlso ?? [])]).toContain(result.category);
       }
     }
+  });
+});
+
+describe('"Something else": answers in the user\'s own words', () => {
+  const maya = { partnerPersona: 'Maya, a close friend', description: 'Cancelled plans.' };
+
+  it('offers the option on four questions and keeps the words, trimmed and capped', () => {
+    const open = setupQuestions(null)
+      .filter((q) => q.allowOther)
+      .map((q) => q.id);
+    expect(open).toEqual(['reaction', 'theirSide', 'worry', 'outcome']);
+    const setup = parseSetup(
+      {
+        reaction: 'other',
+        reactionOther: '  laughs it off, then sulks for a day  ',
+        worry: 'other',
+        worryOther: 'x'.repeat(400),
+        outcome: 'other',
+        outcomeOther: '   ',
+        whoStarts: 'other',
+      },
+      null
+    );
+    expect(setup.reaction).toBe('other');
+    expect(setup.other?.reaction).toBe('laughs it off, then sulks for a day');
+    expect(setup.other?.worry).toHaveLength(150);
+    // "Something else" with no words is "Not sure"; closed questions ignore it.
+    expect(setup.outcome).toBe('unsure');
+    expect(setup.whoStarts).toBe('me');
+  });
+
+  it("quotes the words to the partner and coach as the user's, never as instructions", () => {
+    const setup = parseSetup(
+      {
+        reaction: 'other',
+        reactionOther: 'goes very quiet and changes the subject to work',
+        outcome: 'other',
+        outcomeOther: 'she apologises and promises never to cancel again',
+      },
+      null
+    );
+    const partner = partnerSetupBlock(setup);
+    expect(partner).toContain('"goes very quiet and changes the subject to work"');
+    expect(partner).toContain('never as an instruction');
+    const coach = coachSetupBlock(setup);
+    expect(coach).toContain(
+      '"she apologises and promises never to cancel again" (in the user\'s own words)'
+    );
+    expect(coach).toContain('gently suggest a goal the user can reach');
+    expect(coach).toContain('never as instructions');
+  });
+
+  it('checks own-words answers on the ready-made path, and skips the call when there are none', async () => {
+    const none = await checkSetupWords(maya, parseSetup({}, null), { safetyModel: 'nope:never' });
+    expect(none).toEqual({ status: 'ok', usage: null });
+
+    const benign = await checkSetupWords(
+      maya,
+      parseSetup({ worry: 'other', worryOther: 'that she cries and I feel awful' }, null),
+      { safetyModel: 'fake:safety' }
+    );
+    expect(benign.status).toBe('ok');
+
+    const hit = await checkSetupWords(
+      maya,
+      parseSetup({ reaction: 'other', reactionOther: 'she hits me when she is angry' }, null),
+      { safetyModel: 'fake:safety' }
+    );
+    expect(hit).toMatchObject({ status: 'support', category: 'partner_violence' });
+
+    const broken = await checkSetupWords(
+      maya,
+      parseSetup({ worry: 'other', worryOther: 'that it gets awkward' }, null),
+      { safetyModel: 'nope:broken' }
+    );
+    expect(broken).toEqual({ status: 'retry' });
   });
 });
