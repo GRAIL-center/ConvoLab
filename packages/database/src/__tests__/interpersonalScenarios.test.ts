@@ -32,7 +32,8 @@ describe('interpersonal persona scenarios (#319)', () => {
   it.each(INTERPERSONAL_SCENARIOS)('$slug ends with the shared partner rules', (s) => {
     expect(s.partnerSystemPrompt.endsWith(INTERPERSONAL_PARTNER_RULES)).toBe(true);
     expect(s.partnerSystemPrompt).toContain('Be realistic, not difficult.');
-    expect(s.partnerSystemPrompt).toContain('You are a person who can be reached, not a wall.');
+    expect(s.partnerSystemPrompt).toContain('You are a person who can be reached, not a wall');
+    expect(s.partnerSystemPrompt).toContain('Softening is not agreeing.');
     expect(s.partnerSystemPrompt).toContain('Reply in 1 to 3 short sentences');
   });
 

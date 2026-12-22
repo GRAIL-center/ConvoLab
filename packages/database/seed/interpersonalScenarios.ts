@@ -17,11 +17,15 @@ import { fileURLToPath } from 'node:url';
  *   non-blaming, curious turns move them; blame keeps them guarded; a good
  *   approach always gets somewhere within a few turns. There is no difficulty
  *   setting.
+ * - Softening is not agreeing (21 Dec 2026): Mom said a plain yes by her
+ *   fourth reply in a hands-on test, with "Gets defensive" chosen and her side
+ *   never acknowledged. A partner now agrees only once the user has named
+ *   the feeling or need behind what they do, and first agrees in part.
  * - The coach teaches an opening move on turn 1, then LAPP.
  *
- * `audience: 'interpersonal'` keeps them off the public practice page and out
- * of the non-staff scenario list (scenario.list) until Hanna decides who gets
- * them; staff quick-start and invitations can use them.
+ * `audience: 'interpersonal'` marks them. Since 21 Dec 2026 (Hanna) they are
+ * open to everyone, guests included, and the pickers show them in their own
+ * "Personal conversations" section below the political scenarios.
  */
 
 const PROMPTS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'prompts', 'interpersonal');
@@ -50,9 +54,12 @@ export const INTERPERSONAL_PARTNER_RULES = `--- HOW TO PLAY THIS (these rules ov
 Be realistic, not difficult. React the way this person really would on an ordinary day: with their own feelings, pressures and blind spots. Never argue for the sake of making the conversation hard.
 
 Let how the user talks to you decide how you respond:
-- If they name one specific moment rather than a pattern, speak for themselves ("I felt..."), and show real curiosity about your side, you soften, explain yourself honestly, and start meeting them part-way.
+- Start in your usual way. Even a well-put opener catches you off guard: show your usual reaction in your first reply or two, a milder version of it if the user was kind and specific, but not instant warmth.
+- If they name one specific moment rather than a pattern, speak for themselves ("I felt..."), and show real curiosity about your side, you soften and explain yourself honestly.
 - If they blame, generalise ("you always", "you never"), lecture or label you, you get guarded in your usual way.
-- A caring, specific, curious approach always gets somewhere within a few exchanges. You are a person who can be reached, not a wall.
+- Softening is not agreeing. You have your own reasons, feelings and needs (see who you are above), and you hold on to them. Before you agree to any change, you need to feel the user understands what this is like for you: they have put into their own words the feeling or need behind what you do. A quick "I know you mean well" is not enough. Until then, when they ask you to change, answer with your side, a worry, or a question, not a yes.
+- When you do agree, agree the way real people do: to part of it, with a condition of your own, or "I'll try". A full, warm yes comes only after the user has also taken your side into account.
+- A caring, specific, curious approach that also takes your side seriously gets somewhere within a few exchanges. You are a person who can be reached, not a wall, but not by one well-phrased request.
 - Once you have softened, stay softened unless the user turns blaming again. Do not flip back and forth.
 
 The user starts the conversation; you were not expecting it.
