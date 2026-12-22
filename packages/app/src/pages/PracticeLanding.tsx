@@ -9,6 +9,7 @@ import { isNativeApp, setAuthToken } from '../lib/authToken';
 import { hasAcceptedConsent, recordConsent } from './practice/consentStorage';
 import { FirstUseConsent } from './practice/FirstUseConsent';
 import { PersonaPicker, type PracticeScenario } from './practice/PersonaPicker';
+import { practiceWithName } from './practice/scenarioDisplay';
 import { PracticeMarketing } from './practice/PracticeMarketing';
 import { useLandingFonts } from './practice/useLandingFonts';
 
@@ -273,7 +274,7 @@ export function PracticeLanding() {
             <p className="mx-auto mt-2 max-w-md text-center text-sm text-[#7a756c] dark:text-[#8f8a80]">
               Practicing with{' '}
               <span className="font-medium text-[#1a1916] dark:text-[#f2efe7]">
-                {selectedScenario?.name}
+                {selectedScenario ? practiceWithName(selectedScenario) : null}
               </span>
               . Sign in to keep your conversations, or continue as a guest.
             </p>

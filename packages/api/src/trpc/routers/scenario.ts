@@ -24,6 +24,9 @@ export const scenarioRouter = router({
       // are reached through the study flow, not the picker. Research views that
       // need them (invitations) ask explicitly. Filtered here rather than in the
       // query so scenario records created before the field existed still list.
+      // Interpersonal personas (#319, audience 'interpersonal') list for
+      // everyone, guests included (Hanna, 21 Dec 2026); pickers show them in
+      // their own section.
       return input?.includePilot ? scenarios : scenarios.filter((s) => s.audience !== 'pilot');
     }),
 

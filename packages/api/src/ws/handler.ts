@@ -163,6 +163,17 @@ export async function registerWebSocketHandler(fastify: FastifyInstance): Promis
             }
             break;
 
+          case 'replay':
+            await manager.handleReplay();
+            break;
+
+          case 'setup':
+            await manager.handleSetup(message.answers, {
+              situation: message.situation,
+              partnerName: message.partnerName,
+            });
+            break;
+
           default:
             send(socket, {
               type: 'error',
