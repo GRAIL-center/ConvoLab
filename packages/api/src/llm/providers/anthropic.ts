@@ -132,8 +132,8 @@ export const anthropicProvider: LLMProvider = {
       // Prompts under the model's minimum cacheable prefix (1024 tokens for
       // claude-sonnet-5) silently do not cache — no error, and cache_*_tokens
       // stay 0. The partisan study personas are ~4.3-4.8k tokens so they
-      // cache; angry-uncle-thanksgiving and difficult-coworker are far below
-      // the floor and will not.
+      // cache. The expanded Angry Uncle prompt is also long enough to cache;
+      // Difficult Coworker remains below the floor.
       const stream = getClient().messages.stream({
         model: params.model,
         system: [
