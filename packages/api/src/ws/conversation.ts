@@ -52,6 +52,7 @@ import {
   interpersonalIntro,
   interpersonalPartnerName,
   isInterpersonalSession,
+  isSafetyScreenedSession,
   isSetAside,
 } from '../lib/interpersonal/session.js';
 import {
@@ -414,7 +415,8 @@ export class ConversationManager {
     // Interpersonal sessions (#319): a turn that paused the role-play (safety
     // layer) or that the user replaced (replay a moment) is never part of the
     // conversation the partner, coach or scorer see, and is not shown again.
-    if (isInterpersonalSession(session)) {
+    // Create Your Own sessions screen turns too (paused turns only).
+    if (isSafetyScreenedSession(session)) {
       this.session.messages = session.messages.filter((m) => !isSetAside(m));
     }
   }
@@ -678,14 +680,16 @@ export class ConversationManager {
       // Interpersonal sessions only (#319): screen the turn before anyone
       // answers it. On a hit the partner does not reply and the client shows
       // the support screen. Fails open; see lib/interpersonal/turnSafety.ts.
-      if (isInterpersonalSession(this.session)) {
+      // Create Your Own sessions too, since 22 Dec 2026.
+      if (isSafetyScreenedSession(this.session)) {
         const screen = await screenUserTurn({
           sessionId: this.session.id,
           userMessage: content,
           history: this.session.messages
             .filter(isSpokenToPartner)
             .map((m) => ({ role: m.role, content: m.content })),
-          partner: this.session.scenario?.partnerPersona,
+          partner:
+            this.session.scenario?.partnerPersona ?? this.session.customPartnerPersona ?? undefined,
           logger: this.logger,
         });
         if (screen.usage) {
@@ -1194,7 +1198,7 @@ export class ConversationManager {
 
   async handleResume(afterMessageId?: string | number): Promise<void> {
     const allMessages = (await getMessagesForSession(String(this.session.id))).filter(
-      (m) => !isInterpersonalSession(this.session) || !isSetAside(m)
+      (m) => !isSafetyScreenedSession(this.session) || !isSetAside(m)
     );
     const afterIndex =
       afterMessageId === undefined

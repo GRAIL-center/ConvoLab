@@ -24,6 +24,32 @@ export function isInterpersonalSession(session: {
 }
 
 /**
+ * A "Create Your Own" session: a partner written from the user's free text,
+ * no scenario, outside the study. Study sessions also snapshot their prompts
+ * into the custom fields, but always carry studySource, so they never match.
+ */
+export function isCustomPracticeSession(session: {
+  scenario?: unknown;
+  customPartnerPrompt?: string | null;
+  studySource?: string | null;
+}): boolean {
+  return !session.scenario && !!session.customPartnerPrompt && !session.studySource;
+}
+
+/**
+ * Sessions whose user turns go through the per-turn safety screen: the
+ * personas (#319) and, since 22 Dec 2026 (Hanna), Create Your Own. A turn that
+ * paused the role-play is left out of what the partner, coach and scorer see.
+ */
+export function isSafetyScreenedSession(session: {
+  scenario?: { audience?: string | null } | null;
+  customPartnerPrompt?: string | null;
+  studySource?: string | null;
+}): boolean {
+  return isInterpersonalSession(session) || isCustomPracticeSession(session);
+}
+
+/**
  * The partner's first name for the conversation screen: the leading name of
  * the persona ("Maya, a close friend who keeps cancelling" -> "Maya").
  */

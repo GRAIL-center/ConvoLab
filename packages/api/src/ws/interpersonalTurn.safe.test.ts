@@ -434,3 +434,40 @@ describe('sessions outside interpersonal practice are unchanged', () => {
     expect(types(sent)).not.toContain('coach:done');
   });
 });
+
+describe('Create Your Own sessions are screened too (22 Dec 2026)', () => {
+  const custom = {
+    scenario: null,
+    customDescription: 'My manager who micromanages everything.',
+    customScenarioName: 'Micromanaging manager',
+    customPartnerPersona: 'Pat, your manager',
+    customPartnerPrompt: 'You are Pat.',
+    customCoachPrompt: 'Coach.',
+  };
+
+  it('pauses on a flagged turn: no partner reply, support signal, turn marked', async () => {
+    const { manager, sent } = makeManager(custom);
+    await manager.handleUserMessage('I am scared of him. He hit me last night.');
+    await settle();
+
+    expect(sent.find((m) => m.type === 'safety:pause')).toMatchObject({
+      category: 'partner_violence',
+    });
+    expect(types(sent)).not.toContain('partner:done');
+    expect(updateMessage).toHaveBeenCalledWith('m1', {
+      metadata: { safetyPaused: 'partner_violence' },
+    });
+  });
+
+  it('lets an ordinary turn through to the partner, after one safety call', async () => {
+    const { manager, sent, usageLog } = makeManager(custom);
+    await manager.handleUserMessage('Can we talk about how often you check in on my work?');
+    await settle();
+
+    expect(types(sent)).not.toContain('safety:pause');
+    expect(types(sent)).toContain('exchange:complete');
+    expect(usageLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ streamType: 'safety' }),
+    });
+  });
+});
