@@ -4,7 +4,10 @@ import { Role } from '@workspace/database';
 import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
 import { issueAuthToken } from '../../lib/authToken.js';
-import { elaborateDescription } from '../../lib/elaborate.js';
+import {
+  SafetyCheckUnavailableError,
+  screenAndElaborate,
+} from '../../lib/customScenarioSafety.js';
 import { getInvitationQuotaStatus, parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
@@ -163,8 +166,16 @@ export const invitationRouter = router({
           // Use pre-elaborated prompts from preview flow
           elaborationResult = input.elaborated;
         } else {
-          // Elaborate now (legacy flow without preview)
-          const result = await elaborateDescription(input.customDescription);
+          // Elaborate now (legacy flow without preview), after the same
+          // safety screen as the preview flow (fails closed).
+          const result = await screenAndElaborate(input.customDescription, {
+            logger: ctx.req?.log,
+          }).catch((error: unknown) => {
+            if (error instanceof SafetyCheckUnavailableError) {
+              throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: error.message });
+            }
+            throw error;
+          });
 
           if (!result.success) {
             throw new TRPCError({

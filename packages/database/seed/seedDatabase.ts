@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@workspace/database';
+import { INTERPERSONAL_SCENARIOS } from './interpersonalScenarios.js';
 import {
   ANGRY_UNCLE_PROMPT,
   FEMALE_MAGA_PROMPT,
@@ -347,6 +348,8 @@ You're not a bad person - you're just struggling and don't have great coping mec
 
 Be supportive and remind them that defensive reactions are normal. Coach them through staying calm and empathetic.`,
   },
+  // Interpersonal practice personas (#319): audience 'interpersonal'.
+  ...INTERPERSONAL_SCENARIOS,
 ];
 
 export type ReferenceSeedEvent = Record<string, unknown> & { event: string };

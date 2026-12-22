@@ -26,6 +26,34 @@ export type ServerMessage =
   | { type: 'error'; code: ErrorCode; message: string; recoverable: boolean }
   | { type: 'quota:warning'; remaining: number; total: number }
   | { type: 'quota:exhausted' }
+  /**
+   * Interpersonal sessions (#319): the safety layer paused the role-play on
+   * this user turn. The partner does not reply; the client shows support.
+   */
+  /** Interpersonal sessions (#319): the "Before you start" answers were stored. */
+  | {
+      type: 'setup:done';
+      setup: import('../lib/interpersonal/setup.js').PersonaSetup;
+      partnerName?: string;
+      /** A new conversation title, when the user described their own situation. */
+      name?: string;
+      /** The partner's label, when the user described their own situation. */
+      partnerPersona?: string;
+      intro: ConversationIntro;
+    }
+  /** The user's own description could not be used; they can edit it or answer No. */
+  | { type: 'setup:refused'; reason: string }
+  /** The safety check on the description could not run (fails closed): try again. */
+  | { type: 'setup:retry' }
+  /** The description matched the safety screen: show support, no role-play. */
+  | { type: 'setup:support'; category: import('../lib/interpersonal/safety.js').SafetyCategory }
+  /** Interpersonal sessions (#319): the last exchange was set aside (replay a moment). */
+  | { type: 'replay:done'; removedIds: EntityId[]; attempt: string }
+  | {
+      type: 'safety:pause';
+      category: import('../lib/interpersonal/safety.js').SafetyCategory;
+      userMessageId: EntityId;
+    }
   | {
       type: 'score:update';
       userMessageId: EntityId;
@@ -40,7 +68,11 @@ export type ClientMessage =
   | { type: 'ping' }
   | { type: 'resume'; afterMessageId?: EntityId }
   | { type: 'aside:start'; content: string; threadId: string }
-  | { type: 'aside:cancel'; threadId: string };
+  | { type: 'aside:cancel'; threadId: string }
+  /** Interpersonal sessions (#319): try the last moment again. */
+  | { type: 'replay' }
+  /** Interpersonal sessions (#319): the "Before you start" answers. */
+  | { type: 'setup'; answers: Record<string, string>; situation?: string; partnerName?: string };
 
 export interface ScenarioInfo {
   id: EntityId;
@@ -48,6 +80,15 @@ export interface ScenarioInfo {
   description: string;
   partnerPersona: string;
   isCustom?: boolean;
+  /** Interpersonal practice session (#319): no partisan starters. */
+  interpersonal?: boolean;
+  /** The partner's first name, when known (interpersonal sessions). */
+  partnerName?: string;
+  /** Interpersonal sessions (#319): the "Before you start" questions, and whether they were answered. */
+  setup?: {
+    done: boolean;
+    questions: import('../lib/interpersonal/setup.js').SetupQuestion[];
+  };
   /** Scene-setting text for the empty conversation; absent for scenarios without a partisan partner. */
   intro?: ConversationIntro;
 }

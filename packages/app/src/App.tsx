@@ -8,7 +8,8 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
 import { AdminLayout } from './layouts/AdminLayout';
 import { apiUrl } from './lib/apiUrl';
-import { isNativeApp, nativeAuthHeaders } from './lib/authToken';
+import { trpcRequestHeaders } from './lib/appCheck';
+import { isNativeApp } from './lib/authToken';
 import { Feedback } from './pages/admin/Feedback';
 import { Telemetry } from './pages/admin/Telemetry';
 import { UserDetail } from './pages/admin/UserDetail';
@@ -18,6 +19,7 @@ import { Home } from './pages/Home';
 import { Invite } from './pages/Invite';
 import { PilotLanding } from './pages/PilotLanding';
 import { PracticeLanding } from './pages/PracticeLanding';
+import { PrivacyPolicy } from './pages/privacy/PrivacyPolicy';
 import { InvitationDetail } from './pages/research/InvitationDetail';
 import { InvitationList } from './pages/research/InvitationList';
 import { ObserveSession } from './pages/research/ObserveSession';
@@ -39,9 +41,10 @@ function makeTRPCClient() {
       httpBatchLink({
         url: apiUrl('/trpc'),
         // {} on the website; bearer + X-ConvoLab-Client inside the native app
-        // (plan 18, step 6). Read per request so a token stored after sign-in
-        // is picked up without a reload.
-        headers: nativeAuthHeaders,
+        // (plan 18, step 6), plus the App Check token on practice.start there
+        // (#243). Read per request so a token stored after sign-in is picked
+        // up without a reload.
+        headers: trpcRequestHeaders,
         fetch(url, options) {
           return fetch(url, {
             ...options,
@@ -101,6 +104,7 @@ export function App() {
                 is no signup distinct from signing in, so send it home. */}
             <Route path="/signup" element={<Navigate to="/" replace />} />
             <Route path="/study" element={<Study />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
 
             {/* Admin area with sidebar layout */}
             <Route path="/admin" element={<AdminLayout />}>

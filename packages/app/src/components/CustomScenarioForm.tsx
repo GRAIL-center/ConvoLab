@@ -20,6 +20,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useTRPC } from '../api/trpc';
+import { type SafetyCategory, SupportScreen } from './interpersonal/SupportScreen';
 
 export const ELABORATION_STEPS = [
   'Understanding your scenario',
@@ -72,12 +73,16 @@ export function useElaboration() {
   const [elaborationStep, setElaborationStep] = useState(0);
   const [elaborated, setElaborated] = useState<ElaboratedScenario | null>(null);
   const [refusalReason, setRefusalReason] = useState<string | null>(null);
+  // The safety screen matched the description (22 Dec 2026): show support,
+  // not a refusal.
+  const [safetyCategory, setSafetyCategory] = useState<SafetyCategory | null>(null);
 
   const elaborate = useMutation({
     ...trpc.scenario.elaborate.mutationOptions(),
     onSuccess: (data) => {
       if (data.success) {
         setRefusalReason(null);
+        setSafetyCategory(null);
         setElaborated({
           name: data.name,
           persona: data.persona,
@@ -86,6 +91,9 @@ export function useElaboration() {
         });
       } else {
         setRefusalReason(data.refusalReason);
+        setSafetyCategory(
+          'safetyCategory' in data ? (data.safetyCategory as SafetyCategory) : null
+        );
         setElaborated(null);
       }
     },
@@ -115,6 +123,7 @@ export function useElaboration() {
   const reset = useCallback(() => {
     setElaborated(null);
     setRefusalReason(null);
+    setSafetyCategory(null);
     elaborate.reset();
   }, [elaborate.reset]);
 
@@ -124,6 +133,8 @@ export function useElaboration() {
     setDescription,
     elaborated,
     refusalReason,
+    safetyCategory,
+    clearSafety: () => setSafetyCategory(null),
     elaborationStep,
     canElaborate,
     // Mutation state
@@ -147,6 +158,8 @@ export function CustomScenarioForm({
     setDescription,
     elaborated,
     refusalReason,
+    safetyCategory,
+    clearSafety,
     elaborationStep,
     canElaborate,
     isPending,
@@ -197,6 +210,33 @@ export function CustomScenarioForm({
           </button>
         </div>
       </div>
+    );
+  }
+
+  // Safety screen matched: support resources instead of a partner
+  if (safetyCategory) {
+    return (
+      <SupportScreen
+        category={safetyCategory}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="w-full rounded-md border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 sm:flex-1"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={clearSafety}
+              className="w-full rounded-md bg-[rgba(40,110,100,1)] px-4 py-3 font-medium text-white hover:bg-[rgba(30,90,82,1)] sm:flex-1"
+            >
+              Change my description
+            </button>
+          </>
+        }
+      />
     );
   }
 

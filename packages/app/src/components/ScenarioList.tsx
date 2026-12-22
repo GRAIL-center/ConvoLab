@@ -9,12 +9,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CustomScenarioForm, type ElaboratedScenario } from './CustomScenarioForm';
+import { BetaBadge } from './interpersonal/BetaBadge';
 
 interface Scenario {
   id: number | string;
   name: string;
   description: string | null;
   partnerPersona: string;
+  audience?: string | null;
 }
 
 interface Preset {
@@ -324,6 +326,34 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   );
 }
 
+function ScenarioCard({ scenario, onSelect }: { scenario: Scenario; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="text-left rounded-2xl p-6 transition-all group
+                 bg-white dark:bg-[rgba(40,40,40,0.9)]
+                 border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
+                 hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
+                 hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
+                 shadow-sm"
+    >
+      <h3 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">{scenario.name}</h3>
+      <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
+        {scenario.description}
+      </p>
+      <div className="mt-4 flex items-baseline gap-2 text-sm">
+        <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
+          You'll talk with:
+        </span>
+        <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
+          {scenario.partnerPersona}
+        </span>
+      </div>
+    </button>
+  );
+}
+
 export function ScenarioList() {
   const trpc = useTRPC();
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
@@ -347,39 +377,23 @@ export function ScenarioList() {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">No scenarios available.</p>;
   }
 
+  const all = scenarios as Scenario[];
+  const general = all.filter((s) => s.audience !== 'interpersonal');
+  const personal = all.filter((s) => s.audience === 'interpersonal');
+
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(scenarios as Scenario[]).map((scenario) => (
-          <button
+        {general.map((scenario) => (
+          <ScenarioCard
             key={scenario.id}
-            type="button"
-            onClick={() => setSelectedScenario(scenario)}
-            className="text-left rounded-2xl p-6 transition-all group
-                       bg-white dark:bg-[rgba(40,40,40,0.9)]
-                       border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
-                       hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
-                       hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
-                       shadow-sm"
-          >
-            <h2 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">
-              {scenario.name}
-            </h2>
-            <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
-              {scenario.description}
-            </p>
-            <div className="mt-4 flex items-baseline gap-2 text-sm">
-              <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
-                You'll talk with:
-              </span>
-              <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-                {scenario.partnerPersona}
-              </span>
-            </div>
-          </button>
+            scenario={scenario}
+            onSelect={() => setSelectedScenario(scenario)}
+          />
         ))}
 
-        {/* Create Your Own card */}
+        {/* Create Your Own card. Open to everyone again (Hanna, 22 Dec 2026). Note: unlike the
+            personas' "Yes" path, its free text gets no safety check. */}
         <button
           type="button"
           onClick={() => setShowCustomModal(true)}
@@ -406,6 +420,32 @@ export function ScenarioList() {
           </div>
         </button>
       </div>
+
+      {/* Personal-conversation personas (#319), open to everyone in their own
+          section below the other scenarios (Hanna, 21 Dec 2026). */}
+      {personal.length > 0 && (
+        <section aria-labelledby="home-personal-conversations" className="mt-10">
+          <h3
+            id="home-personal-conversations"
+            className="text-lg font-semibold text-gray-900 dark:text-[#EBEBEB]"
+          >
+            Personal conversations <BetaBadge className="ml-1" />
+          </h3>
+          <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-[#A0A0A0]">
+            A friend, a partner, a parent, a boss. Practice a hard conversation from your own life.
+            This is new, and we're still improving it.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {personal.map((scenario) => (
+              <ScenarioCard
+                key={scenario.id}
+                scenario={scenario}
+                onSelect={() => setSelectedScenario(scenario)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {selectedScenario && (
         <PresetModal scenario={selectedScenario} onClose={() => setSelectedScenario(null)} />

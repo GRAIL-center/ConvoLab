@@ -16,9 +16,13 @@ import { MobileMessageInput } from '../components/conversation/MobileMessageInpu
 import { MobileSheet } from '../components/conversation/MobileSheet';
 import { ConversationTour } from '../components/conversation/tour/ConversationTour';
 import { FeedbackButton } from '../components/FeedbackButton';
+import { PersonaSetup } from '../components/interpersonal/PersonaSetup';
+import { type SafetyCategory, SupportScreen } from '../components/interpersonal/SupportScreen';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { getShortName } from './partnerShortName';
+import { placeholderCopy } from './practice/placeholderCopy';
 
 // Inline SVG Icons
 const ArrowLeftIcon = () => (
@@ -102,23 +106,14 @@ function FullScreenMessage({
 // the isStudySession guard where they render). They have to OPEN a
 // conversation, so each is a question a person could ask in the first ten
 // seconds, about any topic. Hanna, 2 Oct 2026.
+// One source for Hanna's contact address: the same one the About section shows.
+const STUDY_CONTACT_EMAIL = placeholderCopy.contactEmail;
+
 const OPENING_PROMPTS = [
   'What are your thoughts on the current administration?',
   'What political issue worries you most these days?',
   'Has anything in the news lately really gotten under your skin?',
 ];
-
-// "Angry Uncle at Thanksgiving" → "Angry Uncle"
-function getShortName(
-  scenario: { name?: string; partnerPersona?: string } | null | undefined
-): string {
-  if (!scenario) return 'Partner';
-  if (scenario.name) {
-    const beforeAt = scenario.name.split(/\s+at\s+/i)[0].trim();
-    if (beforeAt) return beforeAt;
-  }
-  return scenario.partnerPersona?.split(' ').slice(0, 3).join(' ') ?? 'Partner';
-}
 
 export function Conversation() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -184,6 +179,13 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     quota,
     error,
     lappScores,
+    safetyPause,
+    dismissSafetyPause,
+    replayLastMoment,
+    replayedAttempt,
+    sendSetup,
+    isSettingUp,
+    setupNotice,
     asideMessages,
     isAsideStreaming,
     startAside,
@@ -304,12 +306,23 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // participant's own first message, so a lone opener does not make the page
   // behave as though the conversation is under way.
   const hasParticipantMessage = mainMessages.some((m) => m.role === 'user');
+  // Replay a moment (interpersonal personas, #319): once the partner has
+  // answered, the user can set that exchange aside and try it again.
+  const lastMain = mainMessages.at(-1);
+  const canReplay =
+    scenario?.interpersonal === true &&
+    hasParticipantMessage &&
+    !isStreaming &&
+    status === 'connected' &&
+    lastMain?.role === 'partner' &&
+    !lastMain.isStreaming &&
+    !!lastMain.content;
   const railsVisible = hasActivatedRails || hasParticipantMessage || tourKeepsRails;
   // The composer floats in the middle of an empty pane and docks to the bottom
   // once there is something to read above it. A partner opener is something to
   // read, so it docks then even though the rails are still closed.
   const composerDocked = railsVisible || mainMessages.length > 0;
-  const shortName = getShortName(scenario);
+  const shortName = scenario?.partnerName || getShortName(scenario);
   const isQuotaExhausted = quota?.exhausted === true;
   const coachEnabled = study?.coachEnabled !== false;
   // Everything the coach has said: unprompted insights plus its answers to
@@ -327,7 +340,11 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const hardStopped = !!study && elapsedSeconds >= study.hardStopSeconds;
   const showWrapSoon =
     !!study && !hardStopped && elapsedSeconds >= Math.max(0, study.hardStopSeconds - 90);
-  const showCanFinishNotice = pastSoftCap && !showWrapSoon && !hardStopped;
+  // Both are required (Hanna, 24 Nov 2026): six replies alone can take under
+  // three minutes when the replies are short, and the pilot wants at least
+  // eight minutes in the conversation.
+  const studyFinishUnlocked = canFinishStudy && pastSoftCap;
+  const showCanFinishNotice = studyFinishUnlocked && !showWrapSoon && !hardStopped;
 
   // isAsideStreaming is part of this: while the coach answers a private
   // question the server holds a single processing lock and rejects a spoken
@@ -335,7 +352,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // message sent in that window appeared on screen, got no reply, and was
   // missing from the transcript while still counting toward the unlock
   // (14 Oct audit, finding 3).
-  const isInputDisabled = isStreaming || isAsideStreaming || isQuotaExhausted || hardStopped;
+  // Interpersonal personas (#319): "Before you start" comes before the first turn.
+  const needsSetup = scenario?.interpersonal === true && scenario.setup?.done === false;
+  const isInputDisabled =
+    isStreaming || isAsideStreaming || isQuotaExhausted || hardStopped || needsSetup;
 
   // While the coach tab is showing the participant is looking at the thread,
   // so new coach output arriving is already read.
@@ -431,9 +451,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
 
   const lappRailWidth = railsVisible ? 'xl:w-[335px]' : 'xl:w-0';
   const coachRailWidth = railsVisible && coachEnabled ? 'lg:w-[360px] xl:w-[420px]' : 'lg:w-0';
-  // Either enough turns or enough time is sufficient: a slow participant who has
-  // not reached the turn minimum by the soft cap can still choose to finish.
-  const surveyUnlocked = !isStudySession || canFinishStudy || pastSoftCap;
+  // Enough turns AND enough time. A participant who has not reached the turn
+  // minimum keeps the button locked until they do, or until the hard stop ends
+  // the conversation; "End conversation early" stays available throughout.
+  const surveyUnlocked = !isStudySession || studyFinishUnlocked;
 
   return (
     <div
@@ -604,14 +625,23 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               composerDocked ? 'pb-8 md:pb-56' : 'pb-8'
             } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
           >
-            {mainMessages.length === 0 ? (
+            {needsSetup && scenario?.setup ? (
+              <PersonaSetup
+                questions={scenario.setup.questions}
+                partnerName={shortName}
+                readyMadeSituation={scenario.description}
+                busy={isSettingUp}
+                notice={setupNotice}
+                onSubmit={sendSetup}
+              />
+            ) : mainMessages.length === 0 ? (
               <div
                 className={`flex h-full items-center justify-center transition-all duration-500 ${
                   railsVisible ? '-translate-y-20 opacity-0' : 'translate-y-0 opacity-100'
                 }`}
               >
                 <div className="w-full max-w-3xl text-center md:-translate-y-12 md:pb-52">
-                  <h2 className="font-serif text-4xl text-[#2e2b25] dark:text-[#f2efe7]">
+                  <h2 className="font-serif text-3xl text-[#2e2b25] md:text-4xl dark:text-[#f2efe7]">
                     {scenario?.intro
                       ? scenario.intro.heading
                       : `${shortName} is ready when you are.`}
@@ -652,6 +682,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
 
           <div
             className={`absolute left-0 right-0 hidden px-6 transition-all duration-500 ease-out md:block ${
+              needsSetup ? 'md:!hidden' : ''
+            } ${
               composerDocked
                 ? 'border-t border-[#ddd8cc] bg-[#fbfaf6]/95 py-4 dark:border-[#2b2925] dark:bg-[#151513]/95'
                 : 'pointer-events-none bg-transparent py-0'
@@ -676,6 +708,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 {/* No reply countdown: pilot participants found "N replies left" stressful
                     (3 Nov 2026). The locked button says the survey opens later instead. */}
                 <span>{surveyUnlocked ? 'Finish whenever you are ready' : ''}</span>
+                {canReplay && <ReplayButton onClick={replayLastMoment} partnerName={shortName} />}
                 {isStudySession && (
                   <button
                     type="button"
@@ -690,11 +723,14 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     className="rounded-xl border border-[#d8d3c8] px-5 py-2 text-sm font-medium text-[#6a655c] transition-colors hover:bg-[#eeeae1] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#34312c] dark:text-[#9d9890] dark:hover:bg-[#22211d]"
                   >
                     {surveyUnlocked
-                      ? 'Done talking? Go to final survey'
-                      : 'Final survey opens after a few more replies'}
+                      ? 'Keep chatting or continue to final survey'
+                      : canFinishStudy
+                        ? 'Final survey opens a little later'
+                        : 'Final survey opens after a few more replies'}
                   </button>
                 )}
               </div>
+              {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
               <div
                 data-tour="composer"
                 className="pointer-events-auto flex items-end gap-2 rounded-[22px] border border-[#d8d3c8] bg-[#f6f4ee] p-3 shadow-sm dark:border-[#34312c] dark:bg-[#1b1a17]"
@@ -725,7 +761,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   <SendIcon />
                 </button>
               </div>
-              {!isStudySession && (
+              {!isStudySession && !scenario?.interpersonal && (
                 <div
                   className={`mt-4 flex flex-wrap justify-center gap-3 transition-opacity duration-300 ${
                     composerDocked ? 'hidden' : 'pointer-events-auto opacity-100'
@@ -753,7 +789,17 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
             </div>
           </div>
 
-          <div className={mobileView === 'coach' ? 'hidden' : 'md:hidden'}>
+          <div className={mobileView === 'coach' || needsSetup ? 'hidden' : 'md:hidden'}>
+            {(canReplay || replayedAttempt) && (
+              <div className="space-y-2 px-3 pt-2">
+                {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
+                {canReplay && (
+                  <div className="flex justify-end">
+                    <ReplayButton onClick={replayLastMoment} partnerName={shortName} />
+                  </div>
+                )}
+              </div>
+            )}
             <MobileMessageInput
               onSendPartner={(content) => {
                 activateRails(content);
@@ -789,6 +835,21 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </aside>
         )}
       </div>
+      {/* Study sessions only, identical in both arms: the Harvard IRB
+          (IRB26-1439) asked how participants reach the research team, so the
+          contact stays on screen for the whole conversation. A slim page
+          footer, right-aligned, so it never covers the coach panel's input. */}
+      {isStudySession && (
+        <footer className="hidden shrink-0 px-4 pt-0.5 pb-1.5 text-right text-[11px] text-[#9a958b] md:block dark:text-[#6c685f]">
+          Questions about the study? Email Hanna Sistek at{' '}
+          <a
+            href={`mailto:${STUDY_CONTACT_EMAIL}`}
+            className="underline underline-offset-2 hover:text-[#5f5a51] dark:hover:text-[#aaa59b]"
+          >
+            {STUDY_CONTACT_EMAIL}
+          </a>
+        </footer>
+      )}
       {scenario && (
         <ConversationTour
           ready
@@ -808,6 +869,64 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       >
         <LappMetricsPanel lappScores={lappScores} variant={coachEnabled ? 'full' : 'explanation'} />
       </MobileSheet>
+
+      {/* Interpersonal sessions (#319): the safety layer paused the role-play. */}
+      {safetyPause && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Support"
+        >
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-[rgba(40,40,40,0.98)] sm:p-6">
+            <SupportScreen
+              category={safetyPause as SafetyCategory}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 dark:border-[rgba(212,232,229,0.2)] dark:text-[#D0D0D0] sm:flex-1"
+                  >
+                    End practice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissSafetyPause}
+                    className="w-full rounded-lg bg-[rgba(40,110,100,1)] px-4 py-3 font-medium text-white hover:bg-[rgba(30,90,82,1)] sm:flex-1"
+                  >
+                    {needsSetup ? 'Back to setup' : 'Back to the conversation'}
+                  </button>
+                </>
+              }
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Replay a moment (#319): set aside the last exchange and try it again. */
+function ReplayButton({ onClick, partnerName }: { onClick: () => void; partnerName: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Take back your last reply and ${partnerName}'s answer, and try that moment again`}
+      className="inline-flex items-center gap-1.5 rounded-full border border-[#d8d3c8] px-3 py-1.5 text-sm font-medium text-[#5f5a51] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
+    >
+      <span aria-hidden="true">↺</span> Try that again
+    </button>
+  );
+}
+
+/** What the user wrote before replaying, kept in view until they send again. */
+function ReplayedAttempt({ text }: { text: string }) {
+  return (
+    <div className="mb-3 rounded-xl border border-dashed border-[#d8d3c8] bg-[#fbfaf6] px-3 py-2 text-sm text-[#6a655c] dark:border-[#34312c] dark:bg-[#1b1a17] dark:text-[#9d9890]">
+      <span className="font-medium">Your first try:</span> “{text}”{' '}
+      <span>Say it differently this time.</span>
     </div>
   );
 }

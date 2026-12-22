@@ -14,6 +14,7 @@ import {
   createMessage,
   getLappScoresForSession,
   getMessagesForSession,
+  updateMessage,
   updateSession,
 } from '../data/index.js';
 
@@ -30,6 +31,34 @@ import {
   buildCoachTranscript,
   buildLappTranscript,
 } from '../lib/exchangePrompts.js';
+import { cleanSituation } from '../lib/interpersonal/intake.js';
+import {
+  checkSetupWords,
+  type RewriteResult,
+  rewritePersonaFromSituation,
+  rewriteModel,
+} from '../lib/interpersonal/prepare.js';
+import { safetyModel } from '../lib/interpersonal/safety.js';
+import {
+  coachSetupBlock,
+  PARTNER_OPENER_CUE,
+  type PersonaSetup,
+  parseSetup,
+  partnerSetupBlock,
+  partnerStarts,
+  setupQuestions,
+} from '../lib/interpersonal/setup.js';
+import {
+  interpersonalIntro,
+  interpersonalPartnerName,
+  isInterpersonalSession,
+  isSafetyScreenedSession,
+  isSetAside,
+} from '../lib/interpersonal/session.js';
+import {
+  interpersonalCoachesOpeningTurn,
+  screenUserTurn,
+} from '../lib/interpersonal/turnSafety.js';
 import {
   DEFAULT_PARTNER_MODEL,
   defaultCoachModel,
@@ -42,7 +71,6 @@ import {
 } from '../lib/modelResolution.js';
 import { getPartnerOpener } from '../lib/partnerOpeners.js';
 import { buildFactContext, buildPartnerSystemPrompt } from '../lib/partnerRuntimePrompt.js';
-import { socketFor } from './liveSockets.js';
 import {
   precedingPartnerTurn,
   shouldRunPostExchangeJobs,
@@ -54,6 +82,7 @@ import { TelemetryEvents, track } from '../lib/telemetry.js';
 import { streamCompletion } from '../llm/registry.js';
 import type { LLMMessage, TokenUsage, WebSearchTrace } from '../llm/types.js';
 import { broadcast } from './broadcaster.js';
+import { socketFor } from './liveSockets.js';
 import { type HistoryMessage, type ScenarioInfo, send } from './protocol.js';
 
 function isIntroGender(value: unknown): value is IntroGender {
@@ -324,6 +353,13 @@ interface SessionWithScenario extends Omit<ConversationSession, 'id'> {
   customDescription: string | null;
   customPartnerPrompt: string | null;
   customCoachPrompt: string | null;
+  /** Interpersonal personas (#319): the "Before you start" answers, once given. */
+  interpersonalSetup?: PersonaSetup | null;
+  /** The user's own description and the persona rewritten from it, if they wrote one. */
+  interpersonalSituation?: string | null;
+  interpersonalPartnerName?: string | null;
+  interpersonalPartnerPrompt?: string | null;
+  interpersonalCoachPrompt?: string | null;
   studySource?: string | null;
   studyTopic?: string | null;
   studyOwnTopic?: string | null;
@@ -355,6 +391,10 @@ export class ConversationManager {
   private isProcessing = false;
   private activeAsideController: AbortController | null = null;
   private activeAsideThreadId: string | null = null;
+  /** Interpersonal sessions (#319): the latest coach/scorer job, which a replay waits for. */
+  private postExchangeJob: Promise<void> | null = null;
+  /** Interpersonal sessions (#319): what the user wrote before replaying the moment. */
+  private replayedAttempt: string | null = null;
 
   constructor(
     ws: WebSocket,
@@ -372,6 +412,13 @@ export class ConversationManager {
     this.prisma = db;
     this.session = session;
     this.logger = logger;
+    // Interpersonal sessions (#319): a turn that paused the role-play (safety
+    // layer) or that the user replaced (replay a moment) is never part of the
+    // conversation the partner, coach or scorer see, and is not shown again.
+    // Create Your Own sessions screen turns too (paused turns only).
+    if (isSafetyScreenedSession(session)) {
+      this.session.messages = session.messages.filter((m) => !isSetAside(m));
+    }
   }
 
   /**
@@ -489,6 +536,29 @@ export class ConversationManager {
       });
     }
 
+    // Interpersonal sessions (#319): the partner's first name and an intro
+    // about opening the conversation, instead of the partisan scene-setting.
+    if (isInterpersonalSession(this.session)) {
+      const partnerName = this.partnerFirstName();
+      scenarioInfo.interpersonal = true;
+      // The user described their own situation: the persona's title no longer fits.
+      // The user described their own situation: the persona's title and
+      // description ("Riley, your 15-year-old") no longer fit; use the name only.
+      if (this.session.interpersonalSituation) {
+        scenarioInfo.name = OWN_SITUATION_TITLE;
+        scenarioInfo.partnerPersona = partnerName ?? scenarioInfo.partnerPersona;
+      }
+      scenarioInfo.partnerName = partnerName;
+      scenarioInfo.intro = interpersonalIntro(
+        partnerName,
+        partnerStarts(this.session.interpersonalSetup)
+      );
+      scenarioInfo.setup = {
+        done: !!this.session.interpersonalSetup || this.countParticipantTurns() > 0,
+        questions: setupQuestions(scenario?.slug),
+      };
+    }
+
     send(this.out, {
       type: 'connected',
       sessionId: this.session.id,
@@ -504,9 +574,10 @@ export class ConversationManager {
             // longer means "the participant has not started".
             partnerOpens: this.session.studyPartnerOpens === true,
             participantTurnCount: this.countParticipantTurns(),
-            // softCap is no longer a deadline: it is the point where the
-            // participant is free to finish. They may keep talking until
-            // hardStop, which is the only enforced limit.
+            // softCap is no longer a deadline: it is the earliest point where the
+            // participant is free to finish, once they also have
+            // minParticipantTurns replies (both are required since 24 Nov 2026).
+            // They may keep talking until hardStop, the only enforced limit.
             softCapSeconds: 8 * 60,
             hardStopSeconds: 12 * 60,
             minParticipantTurns: 6,
@@ -562,7 +633,11 @@ export class ConversationManager {
     send(this.out, { type: 'history', messages: historyMessages });
 
     // Replay persisted LAPP scores so the panel restores on re-open
-    const existingScores = await getLappScoresForSession(String(this.session.id));
+    const keptIds = new Set(this.session.messages.map((m) => String(m.id)));
+    const existingScores = (await getLappScoresForSession(String(this.session.id))).filter(
+      // Interpersonal sessions: drop scores of replaced turns (#319).
+      (score) => !isInterpersonalSession(this.session) || keptIds.has(String(score.userMessageId))
+    );
     for (const score of existingScores) {
       const validTones = ['constructive', 'warm', 'neutral', 'tense'] as const;
       const tone = validTones.includes(score.tone as (typeof validTones)[number])
@@ -601,6 +676,48 @@ export class ConversationManager {
       }
 
       const userMsg = await this.persistMessage('user', content);
+
+      // Interpersonal sessions only (#319): screen the turn before anyone
+      // answers it. On a hit the partner does not reply and the client shows
+      // the support screen. Fails open; see lib/interpersonal/turnSafety.ts.
+      // Create Your Own sessions too, since 22 Dec 2026.
+      if (isSafetyScreenedSession(this.session)) {
+        const screen = await screenUserTurn({
+          sessionId: this.session.id,
+          userMessage: content,
+          history: this.session.messages
+            .filter(isSpokenToPartner)
+            .map((m) => ({ role: m.role, content: m.content })),
+          partner:
+            this.session.scenario?.partnerPersona ?? this.session.customPartnerPersona ?? undefined,
+          logger: this.logger,
+        });
+        if (screen.usage) {
+          await this.db.usageLog.create({
+            data: {
+              sessionId: this.session.id,
+              userId: this.session.userId,
+              invitationId: this.session.invitationId,
+              model: safetyModel(),
+              streamType: 'safety',
+              inputTokens: screen.usage.inputTokens,
+              outputTokens: screen.usage.outputTokens,
+            } as never,
+          });
+        }
+        if (screen.paused && screen.category) {
+          await updateMessage(String(userMsg.id), {
+            metadata: { safetyPaused: screen.category },
+          } as never);
+          send(this.out, {
+            type: 'safety:pause',
+            category: screen.category,
+            userMessageId: userMsg.id,
+          });
+          return;
+        }
+      }
+
       this.session.messages.push(userMsg);
 
       // Main-thread turns only. This used to count asides too, so a coaching-arm
@@ -636,9 +753,18 @@ export class ConversationManager {
       // reply: the note is about the participant's message, so it should
       // appear while the partner is still answering. First exchange skipped
       // unless the partner opened; see lib/postExchangeGate.ts.
-      const partnerOpens = this.session.studyPartnerOpens === true;
-      if (shouldRunPostExchangeJobs({ partnerOpens, participantTurnCount: turnNumber })) {
-        void this.runPostExchangeJobs({
+      const partnerOpens =
+        this.session.studyPartnerOpens === true || partnerStarts(this.interpersonalSetup());
+      const runJobs = shouldRunPostExchangeJobs({ partnerOpens, participantTurnCount: turnNumber });
+      // Interpersonal sessions coach the opener itself; the scorer still skips it (#319).
+      const coachOpener =
+        isInterpersonalSession(this.session) && interpersonalCoachesOpeningTurn(turnNumber);
+      if (runJobs || coachOpener) {
+        const retryOf = this.replayedAttempt ?? undefined;
+        this.replayedAttempt = null;
+        this.postExchangeJob = this.runPostExchangeJobs({
+          skipScorer: !runJobs,
+          retryOf,
           userMessageId: userMsg.id,
           userMessage: content,
           turnNumber,
@@ -701,6 +827,10 @@ export class ConversationManager {
   }
 
   private async runPostExchangeJobs(args: {
+    /** Coach only: an interpersonal session's opening turn (#319). */
+    skipScorer?: boolean;
+    /** Interpersonal sessions: the attempt this turn replaces (replay a moment, #319). */
+    retryOf?: string;
     userMessageId: string | number;
     userMessage: string;
     turnNumber: number;
@@ -721,12 +851,16 @@ export class ConversationManager {
           );
         })
       : Promise.resolve();
-    const lappJob = this.runLappScorer(
-      args.userMessageId,
-      args.userMessage,
-      args.turnNumber,
-      args.partnerTurnAnswered,
-      args.earlier
+    const lappJob = (
+      args.skipScorer
+        ? Promise.resolve()
+        : this.runLappScorer(
+            args.userMessageId,
+            args.userMessage,
+            args.turnNumber,
+            args.partnerTurnAnswered,
+            args.earlier
+          )
     ).catch((error: unknown) => {
       this.logger.warn(
         {
@@ -753,8 +887,319 @@ export class ConversationManager {
       .length;
   }
 
+  /** The setup answers of an interpersonal session, or null (#319). */
+  private interpersonalSetup(): PersonaSetup | null {
+    return isInterpersonalSession(this.session) ? (this.session.interpersonalSetup ?? null) : null;
+  }
+
+  /** The coach's system prompt plus what the user said before starting (#319). */
+  private withCoachSetup(base: string): string {
+    const setup = this.interpersonalSetup();
+    // The coach prompt written from the user's own description replaces the
+    // persona's ready-made one (#319).
+    const own = isInterpersonalSession(this.session) ? this.session.interpersonalCoachPrompt : null;
+    const prompt = own || base;
+    return setup ? `${prompt}\n\n${coachSetupBlock(setup)}` : prompt;
+  }
+
+  /**
+   * "Before you start" (interpersonal sessions, #319): store the dropdown
+   * answers that tailor this persona. Only before the first turn. When the
+   * other person brings it up, the partner speaks first.
+   */
+  async handleSetup(
+    answers: unknown,
+    own?: { situation?: unknown; partnerName?: unknown }
+  ): Promise<void> {
+    if (!isInterpersonalSession(this.session)) return;
+    if (this.isProcessing) {
+      send(this.out, {
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Please wait for the current response to complete',
+        recoverable: true,
+      });
+      return;
+    }
+    const started =
+      !!this.session.interpersonalSetup || this.session.messages.some((m) => isSpokenToPartner(m));
+    if (started) {
+      send(this.out, {
+        type: 'error',
+        code: 'INTERNAL_ERROR',
+        message: 'This conversation has already started',
+        recoverable: true,
+      });
+      return;
+    }
+    const scenario = this.session.scenario;
+    const setup = parseSetup(answers, scenario?.slug);
+    // "Yes, I have a conflict in mind": the user's own description, if usable.
+    const wroteSomething = typeof own?.situation === 'string' && own.situation.trim().length > 0;
+    const input = cleanSituation(own);
+    if (wroteSomething && !input) {
+      send(this.out, {
+        type: 'setup:refused',
+        reason: 'Please write a little more about what is going on (at least a sentence or two).',
+      });
+      return;
+    }
+
+    this.isProcessing = true;
+    try {
+      let rewritten: { partnerPrompt: string; coachPrompt: string } | null = null;
+      if (input && scenario) {
+        let result: RewriteResult;
+        try {
+          result = await rewritePersonaFromSituation(
+            { partnerPersona: scenario.partnerPersona, description: scenario.description },
+            input,
+            setup,
+            {
+              onSafetyError: (error) =>
+                this.logger.warn(
+                  {
+                    event: 'safety_check_failed',
+                    stage: 'intake',
+                    behaviour: 'fail_closed',
+                    sessionId: this.session.id,
+                    errorMsg: errorMessage(error),
+                  },
+                  '[safety] situation check failed; asking the user to try again'
+                ),
+            }
+          );
+        } catch (error) {
+          this.logger.warn(
+            { sessionId: this.session.id, errorMsg: errorMessage(error) },
+            '[setup] rewriting the persona failed'
+          );
+          send(this.out, { type: 'setup:retry' });
+          return;
+        }
+        if (result.status === 'retry') {
+          send(this.out, { type: 'setup:retry' });
+          return;
+        }
+        if (result.status === 'support') {
+          await this.logPrepUsage('safety', safetyModel(), result.usage);
+          this.logger.info(
+            {
+              event: 'safety_trigger',
+              stage: 'intake',
+              category: result.category,
+              sessionId: this.session.id,
+            },
+            '[safety] situation not set up'
+          );
+          send(this.out, { type: 'setup:support', category: result.category });
+          return;
+        }
+        if (result.status === 'refused') {
+          send(this.out, { type: 'setup:refused', reason: result.refusalReason });
+          return;
+        }
+        await this.logPrepUsage('safety', safetyModel(), result.usage.safety);
+        await this.logPrepUsage('elaboration', rewriteModel(), result.usage.rewrite);
+        rewritten = { partnerPrompt: result.partnerPrompt, coachPrompt: result.coachPrompt };
+      } else if (scenario) {
+        // Ready-made situation, but "Something else" answers in the user's own
+        // words: same safety check, also fail closed.
+        const check = await checkSetupWords(
+          { partnerPersona: scenario.partnerPersona, description: scenario.description },
+          setup,
+          {
+            onSafetyError: (error) =>
+              this.logger.warn(
+                {
+                  event: 'safety_check_failed',
+                  stage: 'intake',
+                  behaviour: 'fail_closed',
+                  sessionId: this.session.id,
+                  errorMsg: errorMessage(error),
+                },
+                '[safety] setup answers check failed; asking the user to try again'
+              ),
+          }
+        );
+        if (check.status === 'retry') {
+          send(this.out, { type: 'setup:retry' });
+          return;
+        }
+        if (check.usage) await this.logPrepUsage('safety', safetyModel(), check.usage);
+        if (check.status === 'support') {
+          this.logger.info(
+            {
+              event: 'safety_trigger',
+              stage: 'intake',
+              category: check.category,
+              sessionId: this.session.id,
+            },
+            '[safety] setup answers not used'
+          );
+          send(this.out, { type: 'setup:support', category: check.category });
+          return;
+        }
+      }
+
+      const fields = {
+        interpersonalSetup: setup,
+        ...(rewritten && input
+          ? {
+              interpersonalSituation: input.situation,
+              interpersonalPartnerName: input.partnerName ?? null,
+              interpersonalPartnerPrompt: rewritten.partnerPrompt,
+              interpersonalCoachPrompt: rewritten.coachPrompt,
+            }
+          : {}),
+      };
+      Object.assign(this.session, fields);
+      await updateSession(
+        String(this.session.id),
+        fields as unknown as Partial<ConversationSession>
+      );
+      this.logger.info(
+        {
+          event: 'persona_setup',
+          sessionId: this.session.id,
+          ownSituation: !!rewritten,
+          // Choices only: the user's own words are never logged.
+          ...Object.fromEntries(Object.entries(setup).filter(([key]) => key !== 'other')),
+          ownWords: Object.keys(setup.other ?? {}),
+        },
+        '[setup] persona tailored'
+      );
+      const partnerName = this.partnerFirstName();
+      send(this.out, {
+        type: 'setup:done',
+        setup,
+        partnerName,
+        ...(rewritten
+          ? { name: OWN_SITUATION_TITLE, ...(partnerName ? { partnerPersona: partnerName } : {}) }
+          : {}),
+        intro: interpersonalIntro(partnerName, partnerStarts(setup)),
+      });
+
+      if (partnerStarts(setup)) {
+        const opener = await this.streamResponse('partner', [
+          { role: 'user', content: PARTNER_OPENER_CUE },
+        ]);
+        if (opener) {
+          send(this.out, { type: 'exchange:complete' });
+          await this.logUsage(opener.usage, null);
+        }
+      }
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
+  /** The other person's first name: the user's own, else the persona's (#319). */
+  private partnerFirstName(): string | undefined {
+    return (
+      this.session.interpersonalPartnerName ||
+      interpersonalPartnerName(this.session.scenario?.partnerPersona)
+    );
+  }
+
+  /** Usage of the setup calls, so they count against the invitation's quota. */
+  private async logPrepUsage(streamType: string, model: string, usage: TokenUsage): Promise<void> {
+    await this.db.usageLog.create({
+      data: {
+        sessionId: this.session.id,
+        userId: this.session.userId,
+        invitationId: this.session.invitationId,
+        model,
+        streamType,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      } as never,
+    });
+  }
+
+  /**
+   * Replay a moment (interpersonal sessions, #319): set aside the user's last
+   * turn and the partner's reply so the user can try that moment again.
+   *
+   * The turns stay in Firestore, marked `metadata.replacedAt`, for research,
+   * but leave the conversation the partner, coach and scorer see, and their
+   * LAPP score is no longer replayed to the client. The coach's note about
+   * the set-aside turn stays visible: it is the advice the user is acting on.
+   * The next coach note is told what the user wrote the first time.
+   */
+  async handleReplay(): Promise<void> {
+    if (!isInterpersonalSession(this.session)) {
+      send(this.out, {
+        type: 'error',
+        code: 'INTERNAL_ERROR',
+        message: 'Replay is not available in this conversation',
+        recoverable: true,
+      });
+      return;
+    }
+    if (this.isProcessing) {
+      send(this.out, {
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Please wait for the current response to complete',
+        recoverable: true,
+      });
+      return;
+    }
+    this.isProcessing = true;
+    try {
+      // The coach and scorer for the turn being set aside may still be
+      // running; let them land first so they cannot attach to the retry.
+      if (this.postExchangeJob) {
+        await Promise.race([this.postExchangeJob, sleep(COACH_TIMEOUT_MS)]);
+      }
+      const messages = this.session.messages;
+      const isMain = (m: Message) => (m.messageType ?? 'main') === 'main';
+      let last = -1;
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role === 'user' && isMain(messages[i])) {
+          last = i;
+          break;
+        }
+      }
+      const answered = last >= 0 && messages.slice(last + 1).some((m) => m.role === 'partner');
+      if (!answered) {
+        send(this.out, {
+          type: 'error',
+          code: 'INTERNAL_ERROR',
+          message: 'There is no reply to try again yet',
+          recoverable: true,
+        });
+        return;
+      }
+      const setAside = messages
+        .slice(last)
+        .filter((m) => isMain(m) && (m.role === 'user' || m.role === 'partner'));
+      const replacedAt = new Date().toISOString();
+      for (const m of setAside) {
+        const metadata = { ...((m.metadata as Record<string, unknown> | null) ?? {}), replacedAt };
+        await updateMessage(String(m.id), { metadata } as never);
+      }
+      this.session.messages = messages.filter((m) => !setAside.includes(m));
+      this.replayedAttempt = messages[last].content;
+      this.logger.info(
+        { event: 'replay_moment', sessionId: this.session.id, setAside: setAside.length },
+        '[replay] last exchange set aside'
+      );
+      send(this.out, {
+        type: 'replay:done',
+        removedIds: setAside.map((m) => m.id),
+        attempt: messages[last].content,
+      });
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
   async handleResume(afterMessageId?: string | number): Promise<void> {
-    const allMessages = await getMessagesForSession(String(this.session.id));
+    const allMessages = (await getMessagesForSession(String(this.session.id))).filter(
+      (m) => !isSafetyScreenedSession(this.session) || !isSetAside(m)
+    );
     const afterIndex =
       afterMessageId === undefined
         ? -1
@@ -773,7 +1218,11 @@ export class ConversationManager {
     send(this.out, { type: 'history', messages: historyMessages });
   }
 
-  private async streamResponse(role: 'partner' | 'coach'): Promise<{
+  private async streamResponse(
+    role: 'partner' | 'coach',
+    /** Interpersonal partner opener only (#319): the hidden cue instead of the transcript. */
+    contextOverride?: LLMMessage[]
+  ): Promise<{
     content: string;
     messageId: string | number;
     usage: TokenUsage;
@@ -801,7 +1250,14 @@ export class ConversationManager {
       throw new Error('Session has neither scenario nor custom prompts');
     }
 
+    // The partner written from the user's own description replaces the
+    // persona's ready-made one (#319).
+    if (role === 'partner' && isInterpersonalSession(this.session)) {
+      systemPrompt = this.session.interpersonalPartnerPrompt || systemPrompt;
+    }
     if (role === 'partner') {
+      const setup = this.interpersonalSetup();
+      if (setup) systemPrompt = `${systemPrompt}\n\n${partnerSetupBlock(setup)}`;
       systemPrompt = buildPartnerSystemPrompt(systemPrompt);
     }
     if (role === 'coach') {
@@ -809,7 +1265,7 @@ export class ConversationManager {
         '\n\nIMPORTANT: Keep coaching feedback SHORT. When the user is doing the right thing, give ONE complete brief sentence of acknowledgment and nothing else — no next steps, no examples, no elaboration. Only add a suggestion or example when the user makes a specific mistake or is clearly stuck. Two complete sentences absolute maximum in any case. Always finish the final sentence.';
     }
 
-    const context = this.buildContext(role);
+    const context = contextOverride ?? this.buildContext(role);
     const useWebSearch = webSearchFor(
       role,
       this.session.scenario ?? studySearchSettings(this.session)
@@ -1296,6 +1752,8 @@ export class ConversationManager {
   }
 
   private async generateCoachInsight(args: {
+    /** Interpersonal sessions: the attempt this turn replaces (replay a moment, #319). */
+    retryOf?: string;
     userMessageId: string | number;
     userMessage: string;
     turnNumber: number;
@@ -1307,10 +1765,11 @@ export class ConversationManager {
     const startMs = Date.now();
     const scenario = this.session.scenario;
     const model = this.sessionModels().coach;
-    const basePrompt =
+    const basePrompt = this.withCoachSetup(
       scenario?.coachSystemPrompt ??
-      this.session.customCoachPrompt ??
-      'You coach users on constructive difficult conversations.';
+        this.session.customCoachPrompt ??
+        'You coach users on constructive difficult conversations.'
+    );
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), COACH_TIMEOUT_MS);
     let content = '';
@@ -1329,6 +1788,11 @@ export class ConversationManager {
           'Do not role-play the partner. Do not answer as the partner. Do not continue the partner conversation.',
           'If the user asked a factual aside, coach how that affected dialogue instead of answering as the partner.',
           'Use one or two complete sentences. Always finish the final sentence.',
+          ...(args.retryOf
+            ? [
+                `The user is retrying this moment. What they wrote the first time, which the partner never heard, was: "${args.retryOf}". Say briefly what changed and whether it helped.`,
+              ]
+            : []),
         ].join('\n\n'),
         messages: [
           {
@@ -1722,7 +2186,8 @@ export class ConversationManager {
     // models, and left asides on Google after COACH_MODEL moved the insights.
     const modelString = this.sessionModels().coach;
     const systemPrompt =
-      (scenario?.coachSystemPrompt ?? this.session.customCoachPrompt ?? '') + ASIDE_INSTRUCTIONS;
+      this.withCoachSetup(scenario?.coachSystemPrompt ?? this.session.customCoachPrompt ?? '') +
+      ASIDE_INSTRUCTIONS;
 
     let fullContent = '';
     let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
@@ -1872,6 +2337,9 @@ export class ConversationManager {
     });
   }
 }
+
+/** The conversation title when the user described their own situation (#319). */
+const OWN_SITUATION_TITLE = 'Your own situation';
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

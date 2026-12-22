@@ -5,9 +5,13 @@ import { useTRPC } from '../api/trpc';
 import Recaptcha from '../components/Recaptcha';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { apiUrl } from '../lib/apiUrl';
-import { setAuthToken } from '../lib/authToken';
+import { isNativeApp, setAuthToken } from '../lib/authToken';
+import { hasAcceptedConsent, recordConsent } from './practice/consentStorage';
+import { FirstUseConsent } from './practice/FirstUseConsent';
 import { PersonaPicker, type PracticeScenario } from './practice/PersonaPicker';
+import { practiceWithName } from './practice/scenarioDisplay';
 import { PracticeMarketing } from './practice/PracticeMarketing';
+import { useLandingFonts } from './practice/useLandingFonts';
 
 const PREVIEW_SCENARIOS: PracticeScenario[] = [
   {
@@ -54,28 +58,6 @@ function isPreviewScenario(scenario: PracticeScenario | null): boolean {
   return !scenario || String(scenario.id).startsWith('preview-');
 }
 
-function useLandingFonts() {
-  useEffect(() => {
-    const preconnect1 = document.createElement('link');
-    preconnect1.rel = 'preconnect';
-    preconnect1.href = 'https://fonts.googleapis.com';
-    const preconnect2 = document.createElement('link');
-    preconnect2.rel = 'preconnect';
-    preconnect2.href = 'https://fonts.gstatic.com';
-    preconnect2.crossOrigin = 'anonymous';
-    const stylesheet = document.createElement('link');
-    stylesheet.rel = 'stylesheet';
-    stylesheet.href =
-      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap';
-    document.head.append(preconnect1, preconnect2, stylesheet);
-    return () => {
-      preconnect1.remove();
-      preconnect2.remove();
-      stylesheet.remove();
-    };
-  }, []);
-}
-
 export function PracticeLanding() {
   useLandingFonts();
   const navigate = useNavigate();
@@ -91,9 +73,18 @@ export function PracticeLanding() {
   const picking = step === 'pick' || step === 'auth';
   const awaitingAuthChoice = step === 'auth' && selectedScenario !== null;
   const recaptchaSiteKey = (import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined) ?? '';
+  // reCAPTCHA cannot run inside the installed app; there the guest start is
+  // vouched for by Firebase App Check instead, added as a request header in
+  // lib/appCheck.ts (#243). On the website this is just "is there a site key".
+  const nativeApp = isNativeApp();
+  const guestNeedsRecaptcha = Boolean(recaptchaSiteKey) && !nativeApp;
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(
-    recaptchaSiteKey ? null : 'local-dev'
+    guestNeedsRecaptcha ? null : 'local-dev'
   );
+
+  // First-use screen (#246): shown once, before the partner picker. Starting a
+  // conversation is only reachable from the picker, so this blocks it until accepted.
+  const [consented, setConsented] = useState(() => hasAcceptedConsent());
 
   const { data: authData } = useQuery(trpc.auth.me.queryOptions());
   const isSignedIn = Boolean(authData?.user && authData.user.role !== 'GUEST');
@@ -172,7 +163,7 @@ export function PracticeLanding() {
 
   const handleContinueAsGuest = () => {
     if (!selectedScenario || !recaptchaToken || !canStartLive) return;
-    startWithScenario(selectedScenario.id, recaptchaToken);
+    startWithScenario(selectedScenario.id, nativeApp ? undefined : recaptchaToken);
   };
 
   const handleSignIn = () => {
@@ -251,6 +242,14 @@ export function PracticeLanding() {
           showPreviewBadge={showPreviewBadge}
           onChoosePartner={() => setSearchParams({ step: 'pick' })}
         />
+      ) : !consented ? (
+        <FirstUseConsent
+          onAccept={() => {
+            recordConsent();
+            setConsented(true);
+          }}
+          onBack={() => setSearchParams({}, { replace: true })}
+        />
       ) : awaitingAuthChoice && !isSignedIn ? (
         <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-7 sm:px-10 sm:py-10">
           <div className="mb-8 flex items-center justify-between gap-4">
@@ -275,7 +274,7 @@ export function PracticeLanding() {
             <p className="mx-auto mt-2 max-w-md text-center text-sm text-[#7a756c] dark:text-[#8f8a80]">
               Practicing with{' '}
               <span className="font-medium text-[#1a1916] dark:text-[#f2efe7]">
-                {selectedScenario?.name}
+                {selectedScenario ? practiceWithName(selectedScenario) : null}
               </span>
               . Sign in to keep your conversations, or continue as a guest.
             </p>
@@ -303,7 +302,7 @@ export function PracticeLanding() {
                 </span>
                 <div className="h-px flex-1 bg-black/10 dark:bg-white/10" />
               </div>
-              {recaptchaSiteKey ? (
+              {guestNeedsRecaptcha ? (
                 <>
                   <p className="text-xs text-[#7a756c] dark:text-[#8f8a80]">
                     Guests check the box first. No account needed.
