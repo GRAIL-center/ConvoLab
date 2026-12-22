@@ -20,19 +20,78 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-11-04: final-survey button no longer lights up when it unlocks, and reads "Done talking? Go to final survey" (not yet live)
+## 2026-12-22 20:31: coach side questions no longer echo the internal "[ASIDE QUESTION]" label (code)
+
+- **Why.** Bug F25 / #321: when a participant asked the coach a private question, the coach (Gemini) sometimes began its answer with the prompt's internal label "[ASIDE QUESTION]", which was shown on screen and saved as is.
+- **What changed** (`packages/api/src/ws/conversation.ts`, new `packages/api/src/lib/asideMarker.ts`, PR #322): the aside instructions gain one line, "Start straight with your answer; never repeat the [ASIDE QUESTION] marker or any other label from this prompt", and a leading "[ASIDE QUESTION]" is stripped from the answer before it is streamed or saved. Nothing else in the coach's main feedback or the partner changed.
+- **Expected effect.** Coaching arm only, and only on private questions to the coach: the label no longer appears; answers are otherwise the same. The control arm has no coach and is unaffected. Answers already saved with the label are left as they are.
+- **Live.** Revision `convolab-api-00168-647` (d203f9c), 100% traffic from 2026-12-22 20:31:53 UTC. Startup reconcile created only the six new general-app interpersonal scenarios; no study scenario prompt changed. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** The aside instructions live in code, not in the session record, so every coach-arm private question answered from 20:31:53 UTC on gets the new line, including sessions that started earlier. The same deploy also shipped #318, #320, #323 and #325, none of which changes the study flow.
+
+## 2026-12-11 17:58: study contact line moved to a slim page footer, bottom right (code)
+
+- **Why.** Hanna, 11 Dec: the line under the reply box was more prominent than needed; less prominent, bottom right of the page.
+- **What changed** (`packages/app/src/pages/Conversation.tsx`): same wording and mailto link, now in a slim footer across the bottom of the page, right-aligned, 11 px, lighter grey. It no longer sits under the reply box. Study sessions only; regular-app sessions still have no such line.
+- **Expected effect.** None on the conversation. The footer is the same in both arms and covers nothing (the coach panel's input stays above it).
+- **Live.** Revision `convolab-api-00165-89f` (b1b37af, PR #312), 100% traffic from 2026-12-11 17:58 UTC. Test session to exclude: pid `DEPLOYCHECK2-11DEC` (grH01pEi3CYFoAsqw5aM, no message sent).
+- **Sessions affected.** Study sessions loaded from 2026-12-11 17:58 UTC on. Sessions loaded between 17:42 and 17:58 UTC saw the line under the reply box instead. Both arms, identical.
+
+---
+
+## 2026-12-11 17:42: study contact line under the reply box (code)
+
+- **Why.** The Harvard IRB (IRB26-1439) asked how participants reach the research team. Hanna, 11 Dec: participants should see how to contact her while they are in the app, not only in the consent script and debrief.
+- **What changed** (`packages/app/src/pages/Conversation.tsx`): in study sessions only, a small line under the "Enter to send" hint reads "Questions about the study? Email Hanna Sistek at hsistek@fas.harvard.edu", with the address as a mailto link. The address comes from the same constant the About section uses. Regular-app sessions are unchanged.
+- **Expected effect.** None on the conversation itself. Both arms see the identical line, so it does not differ by condition.
+- **Live.** Revision `convolab-api-00164-dsj` (54ea222, PR #310), 100% traffic from 2026-12-11 17:42 UTC. Test sessions to exclude: pid `DEPLOYCHECK-11DEC` (szoWBkmTISHMKKe0K3bX, no message sent) and pid `HANNACHECK-11DEC` if present.
+- **Sessions affected.** Study sessions loaded after the revision carrying this change starts serving (page code, so sessions in flight see it on their next page load). Both arms, identical.
+
+---
+
+## 2026-12-01: partners ease off if the participant seems genuinely distressed (live 2026-12-04 ~22:25 UTC, revision `convolab-api-00162-8sx`; prompts reconciled 22:24:40 UTC)
+
+- **Why.** Hanna, 1 Dec: no partner prompt said what to do if a participant is genuinely hurt or upset rather than just arguing (found while reviewing the Angry Uncle persona, #272).
+- **What changed** (`packages/database/seed/prompts/{male,female}{Maga,Progressive}.txt`): three lines added after "Do not endorse political violence.": if the other person seems genuinely hurt, frightened, or distressed, rather than simply disagreeing, the partner eases off, softens their tone, stops pressing the argument and responds with ordinary warmth, without changing their views. Identical in all four prompts apart from name and pronouns.
+- **Expected effect.** None in an ordinary disagreement. It only applies when a participant shows real distress, which should be rare.
+- **Sessions affected.** Study sessions created by a revision that includes this change (the partner prompt is stamped at session creation; the API reconciles prompts at startup). Both arms, identical.
+
+---
+
+## 2026-11-27: new partner openers for all 14 topic openers (live 2026-11-28 ~14:12 UTC, revision `convolab-api-00161-m7z`)
+
+- **Why.** The team revised the openers (Hanna, 27 Nov; source: `ConvoLab_partner_openers_10Nov2026.docx`, "Proposed revision" column).
+- **What changed** (`packages/api/src/lib/partnerOpeners.ts`): all 14 topic openers replaced with the team's revised wording, copied verbatim apart from straight apostrophes, trimmed trailing spaces and two grammar fixes Hanna approved on 28 Nov (right Healthcare "there are serious problems", was "there's"; right Environment "I want clean air, but I worry", was "I want clean air. But, I worry"). Every opener still starts "Hi, how's your day going?" and ends on the partner's position. The middle line is no longer identical: several openers now give the partner a personal detail first (owns a gun, works in construction, runs a small business, has organized workers, rents a home, worked in home health care), and the left Environment and left Healthcare openers drop "I've been thinking quite a bit about" altogether. Topic and partner ideology are therefore no longer the only differences between openers. The generic own-topic opener is unchanged.
+- **Test change.** The test that required every opener to contain "I've been thinking quite a bit about" was removed, since the new copy varies that line on purpose. The greeting, no-dash, ends-on-a-statement and 15–40-word checks still apply (openers are now 23 to 37 words; were 21 to 33).
+- **Sessions affected.** Partner-opens sessions created by a revision that includes this change (the opener is stamped at session creation). Participant-first sessions are unaffected.
+
+---
+
+## 2026-11-24: final-survey button needs 6 replies AND 8 minutes (live 2026-11-24 ~22:03 UTC, revision `convolab-api-00160-hs9`)
+
+- **Why.** Hanna, 24 Nov: six short replies can take under three minutes, and the pilot wants participants to spend at least eight minutes in the conversation.
+- **What changed** (`packages/app/src/pages/Conversation.tsx`): the "Keep chatting or continue to final survey" button unlocks only once the participant has sent 6 replies **and** 8 minutes have passed (was 6 replies **or** 8 minutes). The banner "You can continue as long as you like, or head to the survey whenever you are ready" now appears at that same moment, not at 8 minutes regardless of replies. While locked, the button reads "Final survey opens after a few more replies" if replies are short, or "Final survey opens a little later" if only time is short. "End conversation early" and the 12-minute automatic stop are unchanged.
+- **Consequence.** A participant with fewer than 6 replies at 8 minutes can no longer use the survey button until they reach 6; otherwise the conversation ends at 12 minutes as before, or they use "End conversation early" (recorded as `early_exit`).
+- **Both arms, identical.** Applies to sessions opened or reloaded after the deploy.
+
+## 2026-11-17: unlocked final-survey button reads "Keep chatting or continue to final survey" (live 2026-11-18 ~01:05 UTC, revision `convolab-api-00158-cgs`)
+
+- **Why.** Team meeting, 17 Nov: the button should say plainly that participants can keep talking, not only that they may leave.
+- **What changed** (`packages/app/src/pages/Conversation.tsx`): once unlocked, the button reads "Keep chatting or continue to final survey" (was "Done talking? Go to final survey"). Style, the locked text and the unlock rule are unchanged.
+- **Both arms, identical.** Applies to sessions opened or reloaded after the deploy.
+
+## 2026-11-04: final-survey button no longer lights up when it unlocks, and reads "Done talking? Go to final survey" (live 2026-11-04 ~00:51 UTC, revision `convolab-api-00155-9rf`)
 
 - **Why.** Once the reply minimum was reached, the button switched from a grey outline to a bright filled button, which invited participants to leave the conversation right away.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): the button keeps the same grey outline style before and after it unlocks; only the dimming of the locked state goes away. Once unlocked it reads "Done talking? Go to final survey" (was "Continue to final survey"). The unlock rule is unchanged.
 - **Both arms, identical.** Applies to sessions opened or reloaded after the deploy.
 
-## 2026-11-03: "N replies left" counter removed from the conversation screen (not yet live)
+## 2026-11-03: "N replies left" counter removed from the conversation screen (live 2026-11-04 ~00:11 UTC, revision `convolab-api-00154-mkh`)
 
 - **Why.** Pilot feedback: the countdown felt stressful. It counted toward a minimum (the final survey unlocks after `minParticipantTurns`, 6 by default), but read like a limit.
 - **What changed** (`packages/app/src/pages/Conversation.tsx`): no number is shown. While the survey is locked, the (disabled) button reads "Final survey opens after a few more replies"; once unlocked it reads "Continue to final survey" with "Finish whenever you are ready" beside it, as before. The unlock rule itself is unchanged.
 - **Both arms, identical.** Applies to sessions opened or reloaded after the deploy. Compare participant turn counts before and after the deploy if pacing matters for analysis.
 
-## 2026-11-03: partner and coach told the US Eastern date and about Election Day (not yet live)
+## 2026-11-03: partner and coach told the US Eastern date and about Election Day (live 2026-11-03 ~21:51 UTC, revision `convolab-api-00152-d6c`)
 
 - **Why.** User testing on Election Day 2026: asked "have you been to the polls yet?", the partner said it would vote "tomorrow". Search was available but not used, and the runtime context gave only the date. The date was also computed in UTC, so every US evening the model believed it was already the next day.
 - **What changed** (`packages/api/src/lib/partnerRuntimePrompt.ts`, the runtime fact context appended to every partner reply and used by the coach):
@@ -44,7 +103,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-10-28: partner openers start with a greeting (not yet live)
+## 2026-10-28: partner openers start with a greeting (live 2026-10-28 ~18:52 UTC, revision `convolab-api-00149-rj5`)
 
 - **Why.** Hanna, 28 Oct: the one-sentence openers of 1 Oct felt abrupt, a
   stranger stating a political position with no hello.
@@ -68,7 +127,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-10-15: partner must verify volunteered current events (runtime prompt line)
+## 2026-10-15: partner must verify volunteered current events (runtime prompt line; live 2026-10-15 ~21:33 UTC, revision `convolab-api-00144-ncj`)
 
 - **Why.** With search offered but model-decided, the partner volunteered
   specific stale events as current when the participant had not asked about
@@ -91,7 +150,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-10-15: private coach asides no longer reach the partner (fix; leak live 2026-10-04 to this deploy)
+## 2026-10-15: private coach asides no longer reach the partner (fix live 2026-10-15 ~00:47 UTC, revision `convolab-api-00143-7sx`; leak live 2026-10-04 to this deploy)
 
 - **What was wrong.** Since the aside-memory change (PR #167, first deployed
   2026-10-04 with revision `convolab-api-00100-mqx`), a participant's private
@@ -262,13 +321,13 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-09-29 — coach panel highlights a newly arrived coach reply (treatment arm only; merged by Andrew as PR #129, entry added 30 Sep)
+## 2026-09-29 — coach panel highlights a newly arrived coach reply (treatment arm only; merged by Andrew as PR #129, entry added 30 Sep; live 2026-10-01 ~02:36 UTC, revision `convolab-api-00080-448`)
 
 When the coach posts an unprompted insight or answers a participant's question, the coach panel now shows a soft highlight ring around the new card for about two and a half seconds, so a participant who is reading the partner conversation notices that the coach has spoken. On narrow screens a dot appears on the coach icon; study sessions never show that icon, so this part does not reach the pilot. Nothing about the coach's text, timing or frequency changed, and the control arm has no coach panel, so it is unaffected. This is item #104 from the 15 September team meeting. It changes how noticeable the treatment is, not what it says, and is recorded here because anything a participant in either arm can see belongs in this log.
 
 ---
 
-## 2026-09-27: a deploy now carries prompt and scenario changes (reference data reconciled at startup) (code only, not yet live)
+## 2026-09-27: a deploy now carries prompt and scenario changes (reference data reconciled at startup) (live 2026-09-27 ~21:37 UTC, revision `convolab-api-00079-p9r`)
 
 - **What it does.** Every time the API starts (every Cloud Run revision, every
   new instance, every local restart) it runs `reconcileReferenceData()`
@@ -327,7 +386,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-27 — persona prompts stored as plain text files (no change to any prompt text)
+## 2026-09-27 — persona prompts stored as plain text files (no change to any prompt text; live 2026-09-27 ~21:37 UTC, revision `convolab-api-00079-p9r`)
 
 - **What changed.** The four study persona prompts moved out of TypeScript
   template strings (`packages/database/seed/prompts/*.ts`) into plain text
@@ -354,7 +413,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-26 — partner reply length: words-per-sentence and words-per-reply added to the runtime policy (code only, not yet live)
+## 2026-09-26 — partner reply length: words-per-sentence and words-per-reply added to the runtime policy (live 2026-09-26 ~13:55 UTC, revision `convolab-api-00078-v5j`)
 
 - **What was added.** Two lines in `PARTNER_RESPONSE_POLICY`
   (`packages/api/src/lib/partnerRuntimePrompt.ts`), placed right after the
@@ -382,7 +441,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-25 — partner runtime prompt: date is now the real date; reply-length policy covered by tests (code only, not yet live)
+## 2026-09-25 — partner runtime prompt: date is now the real date; reply-length policy covered by tests (live 2026-09-26 ~13:35 UTC, revision `convolab-api-00077-q95`)
 
 - **Wrong date since the fact block was added.** The partner's runtime fact
   block said "Today is August 6, 2026" as fixed text from the day it was
@@ -411,7 +470,7 @@ When the coach posts an unprompted insight or answers a participant's question, 
 
 ---
 
-## 2026-09-25 — sessions now record which models they ran on (provenance for the frozen configuration; code only, not yet live)
+## 2026-09-25 — sessions now record which models they ran on (provenance for the frozen configuration; live 2026-09-25 ~19:52 UTC, revision `convolab-api-00076-cpj`)
 
 The pre-analysis plan pins the partner, coach and live-scorer models and
 requires the archive to say which model produced each transcript. Until now no
@@ -448,7 +507,7 @@ same as before.
 
 ---
 
-## 2026-09-25 — export: coaching-engagement columns (analysis tooling only, no participant-facing change)
+## 2026-09-25 — export: coaching-engagement columns (analysis tooling only, no participant-facing change; live 2026-09-25 ~19:52 UTC, revision `convolab-api-00076-cpj`)
 
 The transcript export (`scripts/export_transcripts_firestore.py`) now writes
 three coaching-engagement columns into the `study` block of every study
@@ -483,7 +542,7 @@ analysis script that runs on a researcher's machine, so no deploy and no
 
 ---
 
-## 2026-09-23 — pilot stays desktop-only: mobile controls hidden in study sessions, viewport gate on entry (code only, not yet live)
+## 2026-09-23 — pilot stays desktop-only: mobile controls hidden in study sessions, viewport gate on entry (live 2026-09-25 ~13:45 UTC, revision `convolab-api-00075-lbd`)
 
 Pre-analysis plan Section 3.1 registers the pilot as a laptop or desktop study:
 the coach sits in a rail beside the conversation, which the layout only does at
@@ -547,7 +606,7 @@ plan cannot use.
 
 ---
 
-## 2026-09-23 — partner-opens variant behind a per-session flag (code only, not yet live)
+## 2026-09-23 — partner-opens variant behind a per-session flag (live 2026-09-25 ~13:45 UTC, revision `convolab-api-00075-lbd`)
 
 Today the participant always writes first: they meet a scene-setting card, an
 empty conversation, and the question "How do you begin?". This adds the other
@@ -651,7 +710,7 @@ should not be read as measurements.
 
 ---
 
-## 2026-09-21 — one conversation per participant, enforced (code only, not yet live)
+## 2026-09-21 — one conversation per participant, enforced (live 2026-09-21 ~18:52 UTC, revision `convolab-api-00072-bjl`)
 
 A participant who finished their conversation and then reopened the study link
 used to get a brand-new session. `study.enter` resumed a prior session only
@@ -684,7 +743,7 @@ content.
 
 ---
 
-## 2026-09-21 — pilot landing page: corrected when the coach starts suggesting (code only, not yet live)
+## 2026-09-21 — pilot landing page: corrected when the coach starts suggesting (live 2026-09-21 ~13:42 UTC, revision `convolab-api-00070-qt4`)
 
 The treatment-arm support box said "Once you send your first message, a coach
 appears beside the conversation with suggestions...". The coach panel does open
@@ -709,7 +768,7 @@ drawing attention to a turn that is itself scored post-hoc.
 
 ---
 
-## 2026-09-16 — scene-setting intro replaces the empty-conversation copy (code only, not yet live)
+## 2026-09-16 — scene-setting intro replaces the empty-conversation copy (live 2026-09-20 ~23:07 UTC, revision `convolab-api-00069-25z`)
 
 Before the participant's first message the conversation page used to read
 "<Name> is ready when you are. Open with a question. Listen before you push."
@@ -733,7 +792,7 @@ page, not a message, and is not part of the transcript.
 
 ---
 
-## 2026-09-16 — NOT A STUDY CHANGE: public-app personas get their own names (code only, not yet live)
+## 2026-09-16 — NOT A STUDY CHANGE: public-app personas get their own names (live 2026-09-20 ~23:07 UTC, revision `convolab-api-00069-25z`)
 
 The four study personas now exist twice in the seed. The pilot records
 (`progressive-left-*`, `populist-right-*`) are unchanged: Mark Johnson and
@@ -764,7 +823,7 @@ mismatch. Commit `280e489`.
 
 ---
 
-## 2026-09-05 — partner names matched across ideology (code only, not yet live)
+## 2026-09-05 — partner names matched across ideology (live 2026-09-05 ~14:11 UTC, revision `convolab-api-00066-6vv`)
 
 All four personas are now **Mark Johnson** (male) and **Megan Johnson**
 (female), replacing Marcus/Maya Johnson on the left and Max/Megan Briggs on the

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@workspace/database';
+import { INTERPERSONAL_SCENARIOS } from './interpersonalScenarios.js';
 import {
   ANGRY_UNCLE_PROMPT,
   DIFFICULT_COWORKER_PROMPT,
@@ -343,6 +344,8 @@ const SCENARIOS = [
     partnerSystemPrompt: DIFFICULT_COWORKER_PROMPT,
     coachSystemPrompt: GENERIC_DEBATE_COACH_PROMPT,
   },
+  // Interpersonal practice personas (#319): audience 'interpersonal'.
+  ...INTERPERSONAL_SCENARIOS,
 ];
 
 export type ReferenceSeedEvent = Record<string, unknown> & { event: string };

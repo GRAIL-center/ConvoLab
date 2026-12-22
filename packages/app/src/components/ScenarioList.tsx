@@ -1,20 +1,24 @@
 /**
  * ScenarioList - displays available conversation scenarios.
  *
- * For STAFF+ users: Cards are clickable and open a modal to select quota preset,
- * then start a new conversation session.
+ * Cards open a modal that starts a new conversation session. STAFF and ADMIN
+ * pick a quota preset there; everyone else (GUEST, USER) gets the public
+ * practice quota without seeing the picker, and the server enforces the same
+ * rule in session.startNew (#324).
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CustomScenarioForm, type ElaboratedScenario } from './CustomScenarioForm';
+import { BetaBadge } from './interpersonal/BetaBadge';
 
 interface Scenario {
   id: number | string;
   name: string;
   description: string | null;
   partnerPersona: string;
+  audience?: string | null;
 }
 
 interface Preset {
@@ -26,20 +30,61 @@ interface Preset {
   };
 }
 
+function PresetPicker({
+  presets,
+  isLoading,
+  selected,
+  onSelect,
+}: {
+  presets: unknown;
+  isLoading: boolean;
+  selected: string | null;
+  onSelect: (name: string) => void;
+}) {
+  if (isLoading) return <p className="text-[#A0A0A0] text-sm">Loading presets...</p>;
+  return (
+    <div className="space-y-2 mb-4">
+      {Array.isArray(presets) &&
+        (presets as Preset[]).map((preset) => (
+          <button
+            key={preset.name}
+            type="button"
+            aria-pressed={selected === preset.name}
+            onClick={() => onSelect(preset.name)}
+            className={`w-full text-left px-4 py-3 rounded-xl border transition-all ${
+              selected === preset.name
+                ? 'border-[rgba(130,167,161,0.6)] dark:border-[rgba(134,199,194,0.5)] bg-[rgba(130,167,161,0.1)] dark:bg-[rgba(134,199,194,0.1)]'
+                : 'border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)] hover:border-[rgba(130,167,161,0.4)] dark:hover:border-[rgba(212,232,229,0.2)] hover:bg-[rgba(130,167,161,0.05)] dark:hover:bg-[rgba(212,232,229,0.04)]'
+            }`}
+          >
+            <div className="font-medium text-gray-900 dark:text-[#EBEBEB]">{preset.label}</div>
+            <div className="text-sm text-gray-500 dark:text-[#A0A0A0]">
+              {preset.quota.tokens.toLocaleString()} tokens
+              {preset.description && ` — ${preset.description}`}
+            </div>
+          </button>
+        ))}
+    </div>
+  );
+}
+
 interface PresetModalProps {
   scenario: Scenario;
+  canPickPreset: boolean;
   onClose: () => void;
 }
 
-function PresetModal({ scenario, onClose }: PresetModalProps) {
+function PresetModal({ scenario, canPickPreset, onClose }: PresetModalProps) {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: presets, isLoading: presetsLoading } = useQuery(
-    trpc.invitation.getPresets.queryOptions()
-  );
+  // Staff only: the server refuses getPresets to everyone else.
+  const { data: presets, isLoading: presetsLoading } = useQuery({
+    ...trpc.invitation.getPresets.queryOptions(),
+    enabled: canPickPreset,
+  });
 
   const startSession = useMutation(
     trpc.session.startNew.mutationOptions({
@@ -53,9 +98,12 @@ function PresetModal({ scenario, onClose }: PresetModalProps) {
   );
 
   const handleStart = () => {
-    if (!selectedPreset) return;
+    if (canPickPreset && !selectedPreset) return;
     setError(null);
-    startSession.mutate({ scenarioId: scenario.id, presetName: selectedPreset });
+    startSession.mutate({
+      scenarioId: scenario.id,
+      presetName: canPickPreset ? (selectedPreset ?? undefined) : undefined,
+    });
   };
 
   const handleBackdropClick = (e: React.MouseEvent) => {
@@ -87,37 +135,31 @@ function PresetModal({ scenario, onClose }: PresetModalProps) {
         >
           {scenario.name}
         </h3>
-        <p className="text-sm text-gray-500 dark:text-[#A0A0A0] mb-4">
-          Choose a token quota for this conversation:
-        </p>
-
-        {presetsLoading ? (
-          <p className="text-[#A0A0A0] text-sm">Loading presets...</p>
+        {canPickPreset ? (
+          <>
+            <p className="text-sm text-gray-500 dark:text-[#A0A0A0] mb-4">
+              Choose a token quota for this conversation:
+            </p>
+            <PresetPicker
+              presets={presets}
+              isLoading={presetsLoading}
+              selected={selectedPreset}
+              onSelect={setSelectedPreset}
+            />
+          </>
         ) : (
-          <div className="space-y-2 mb-4">
-            {presets &&
-              Array.isArray(presets) &&
-              (presets as Preset[]).map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  aria-pressed={selectedPreset === preset.name}
-                  onClick={() => setSelectedPreset(preset.name)}
-                  className={`w-full text-left px-4 py-3 rounded-xl border transition-all ${
-                    selectedPreset === preset.name
-                      ? 'border-[rgba(130,167,161,0.6)] dark:border-[rgba(134,199,194,0.5)] bg-[rgba(130,167,161,0.1)] dark:bg-[rgba(134,199,194,0.1)]'
-                      : 'border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)] hover:border-[rgba(130,167,161,0.4)] dark:hover:border-[rgba(212,232,229,0.2)] hover:bg-[rgba(130,167,161,0.05)] dark:hover:bg-[rgba(212,232,229,0.04)]'
-                  }`}
-                >
-                  <div className="font-medium text-gray-900 dark:text-[#EBEBEB]">
-                    {preset.label}
-                  </div>
-                  <div className="text-sm text-gray-500 dark:text-[#A0A0A0]">
-                    {preset.quota.tokens.toLocaleString()} tokens
-                    {preset.description && ` — ${preset.description}`}
-                  </div>
-                </button>
-              ))}
+          <div className="mb-5">
+            {scenario.description && (
+              <p className="text-sm text-gray-600 dark:text-[#B5B5B5] leading-relaxed">
+                {scenario.description}
+              </p>
+            )}
+            <p className="mt-3 text-sm">
+              <span className="text-gray-400 dark:text-[#6B6B6B]">You'll talk with: </span>
+              <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
+                {scenario.partnerPersona}
+              </span>
+            </p>
           </div>
         )}
 
@@ -136,7 +178,7 @@ function PresetModal({ scenario, onClose }: PresetModalProps) {
           <button
             type="button"
             onClick={handleStart}
-            disabled={!selectedPreset || startSession.isPending}
+            disabled={(canPickPreset && !selectedPreset) || startSession.isPending}
             className="px-4 py-2 text-sm font-medium rounded-lg transition-all
                        bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
                        text-[rgba(40,90,80,1)] dark:text-[#EBEBEB]
@@ -152,10 +194,11 @@ function PresetModal({ scenario, onClose }: PresetModalProps) {
 }
 
 interface CustomScenarioModalProps {
+  canPickPreset: boolean;
   onClose: () => void;
 }
 
-function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
+function CustomScenarioModal({ canPickPreset, onClose }: CustomScenarioModalProps) {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
@@ -165,9 +208,11 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: presets, isLoading: presetsLoading } = useQuery(
-    trpc.invitation.getPresets.queryOptions()
-  );
+  // Staff only: the server refuses getPresets to everyone else.
+  const { data: presets, isLoading: presetsLoading } = useQuery({
+    ...trpc.invitation.getPresets.queryOptions(),
+    enabled: canPickPreset,
+  });
 
   const startSession = useMutation(
     trpc.session.startNew.mutationOptions({
@@ -185,10 +230,10 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   };
 
   const handleStart = () => {
-    if (!selectedPreset || !confirmedScenario) return;
+    if ((canPickPreset && !selectedPreset) || !confirmedScenario) return;
     setError(null);
     startSession.mutate({
-      presetName: selectedPreset,
+      presetName: canPickPreset ? (selectedPreset ?? undefined) : undefined,
       customDescription: confirmedScenario.description,
       elaborated: confirmedScenario.elaborated,
     });
@@ -261,35 +306,18 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
               </button>
             </div>
 
-            <p className="text-sm text-gray-600 dark:text-[#A0A0A0] mb-2">Choose a token quota:</p>
-            {presetsLoading ? (
-              <p className="text-[#A0A0A0] text-sm">Loading presets...</p>
-            ) : (
-              <div className="space-y-2 mb-4">
-                {presets &&
-                  Array.isArray(presets) &&
-                  (presets as Preset[]).map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      aria-pressed={selectedPreset === preset.name}
-                      onClick={() => setSelectedPreset(preset.name)}
-                      className={`w-full text-left px-4 py-3 rounded-xl border transition-all ${
-                        selectedPreset === preset.name
-                          ? 'border-[rgba(130,167,161,0.6)] dark:border-[rgba(134,199,194,0.5)] bg-[rgba(130,167,161,0.1)] dark:bg-[rgba(134,199,194,0.1)]'
-                          : 'border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)] hover:border-[rgba(130,167,161,0.4)] dark:hover:border-[rgba(212,232,229,0.2)] hover:bg-[rgba(130,167,161,0.05)] dark:hover:bg-[rgba(212,232,229,0.04)]'
-                      }`}
-                    >
-                      <div className="font-medium text-gray-900 dark:text-[#EBEBEB]">
-                        {preset.label}
-                      </div>
-                      <div className="text-sm text-gray-500 dark:text-[#A0A0A0]">
-                        {preset.quota.tokens.toLocaleString()} tokens
-                        {preset.description && ` — ${preset.description}`}
-                      </div>
-                    </button>
-                  ))}
-              </div>
+            {canPickPreset && (
+              <>
+                <p className="text-sm text-gray-600 dark:text-[#A0A0A0] mb-2">
+                  Choose a token quota:
+                </p>
+                <PresetPicker
+                  presets={presets}
+                  isLoading={presetsLoading}
+                  selected={selectedPreset}
+                  onSelect={setSelectedPreset}
+                />
+              </>
             )}
 
             {error && <p className="text-red-500 dark:text-[#FCA5A5] text-sm mb-4">{error}</p>}
@@ -307,7 +335,7 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
               <button
                 type="button"
                 onClick={handleStart}
-                disabled={!selectedPreset || startSession.isPending}
+                disabled={(canPickPreset && !selectedPreset) || startSession.isPending}
                 className="px-4 py-2 text-sm font-medium rounded-lg transition-all
                            bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
                            text-[rgba(40,90,80,1)] dark:text-[#EBEBEB]
@@ -324,12 +352,44 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   );
 }
 
+function ScenarioCard({ scenario, onSelect }: { scenario: Scenario; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="text-left rounded-2xl p-6 transition-all group
+                 bg-white dark:bg-[rgba(40,40,40,0.9)]
+                 border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
+                 hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
+                 hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
+                 shadow-sm"
+    >
+      <h3 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">{scenario.name}</h3>
+      <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
+        {scenario.description}
+      </p>
+      <div className="mt-4 flex items-baseline gap-2 text-sm">
+        <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
+          You'll talk with:
+        </span>
+        <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
+          {scenario.partnerPersona}
+        </span>
+      </div>
+    </button>
+  );
+}
+
 export function ScenarioList() {
   const trpc = useTRPC();
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
   const { data: scenarios, isLoading, isError } = useQuery(trpc.scenario.list.queryOptions());
+  // Same query Home already ran, so this comes from the cache.
+  const { data: authData } = useQuery(trpc.auth.me.queryOptions());
+  const role = authData?.user?.role;
+  const canPickPreset = role === 'STAFF' || role === 'ADMIN';
 
   if (isLoading) {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">Loading scenarios...</p>;
@@ -347,39 +407,23 @@ export function ScenarioList() {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">No scenarios available.</p>;
   }
 
+  const all = scenarios as Scenario[];
+  const general = all.filter((s) => s.audience !== 'interpersonal');
+  const personal = all.filter((s) => s.audience === 'interpersonal');
+
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(scenarios as Scenario[]).map((scenario) => (
-          <button
+        {general.map((scenario) => (
+          <ScenarioCard
             key={scenario.id}
-            type="button"
-            onClick={() => setSelectedScenario(scenario)}
-            className="text-left rounded-2xl p-6 transition-all group
-                       bg-white dark:bg-[rgba(40,40,40,0.9)]
-                       border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
-                       hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
-                       hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
-                       shadow-sm"
-          >
-            <h2 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">
-              {scenario.name}
-            </h2>
-            <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
-              {scenario.description}
-            </p>
-            <div className="mt-4 flex items-baseline gap-2 text-sm">
-              <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
-                You'll talk with:
-              </span>
-              <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-                {scenario.partnerPersona}
-              </span>
-            </div>
-          </button>
+            scenario={scenario}
+            onSelect={() => setSelectedScenario(scenario)}
+          />
         ))}
 
-        {/* Create Your Own card */}
+        {/* Create Your Own card. Open to everyone again (Hanna, 22 Dec 2026). Note: unlike the
+            personas' "Yes" path, its free text gets no safety check. */}
         <button
           type="button"
           onClick={() => setShowCustomModal(true)}
@@ -407,11 +451,46 @@ export function ScenarioList() {
         </button>
       </div>
 
-      {selectedScenario && (
-        <PresetModal scenario={selectedScenario} onClose={() => setSelectedScenario(null)} />
+      {/* Personal-conversation personas (#319), open to everyone in their own
+          section below the other scenarios (Hanna, 21 Dec 2026). */}
+      {personal.length > 0 && (
+        <section aria-labelledby="home-personal-conversations" className="mt-10">
+          <h3
+            id="home-personal-conversations"
+            className="text-lg font-semibold text-gray-900 dark:text-[#EBEBEB]"
+          >
+            Personal conversations <BetaBadge className="ml-1" />
+          </h3>
+          <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-[#A0A0A0]">
+            A friend, a partner, a parent, a boss. Practice a hard conversation from your own life.
+            This is new, and we're still improving it.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {personal.map((scenario) => (
+              <ScenarioCard
+                key={scenario.id}
+                scenario={scenario}
+                onSelect={() => setSelectedScenario(scenario)}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
-      {showCustomModal && <CustomScenarioModal onClose={() => setShowCustomModal(false)} />}
+      {selectedScenario && (
+        <PresetModal
+          scenario={selectedScenario}
+          canPickPreset={canPickPreset}
+          onClose={() => setSelectedScenario(null)}
+        />
+      )}
+
+      {showCustomModal && (
+        <CustomScenarioModal
+          canPickPreset={canPickPreset}
+          onClose={() => setShowCustomModal(false)}
+        />
+      )}
     </>
   );
 }

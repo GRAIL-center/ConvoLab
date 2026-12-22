@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { PracticeScenario } from './PersonaPicker';
 import { placeholderCopy } from './placeholderCopy';
+import { avatarLetter } from './scenarioDisplay';
 import { muted, primaryButton, secondaryButton, serif, soft } from './ui';
 
 type PersonaDetailsModalProps = {
@@ -49,7 +50,7 @@ export function PersonaDetailsModal({
               className={`${serif} flex h-16 w-16 items-center justify-center rounded-full text-[1.6rem] font-medium ${tint}`}
               aria-hidden="true"
             >
-              {scenario.name.charAt(0)}
+              {avatarLetter(scenario)}
             </span>
             <button
               type="button"

@@ -50,14 +50,27 @@ function numericCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * The quota every non-staff conversation gets: the same preset the public
+ * landing page's practice.start uses. Only STAFF and ADMIN may pick another
+ * (#324); a presetName sent by anyone else is ignored rather than rejected, so
+ * an old cached bundle that still sends one keeps working.
+ */
+export const PUBLIC_PRESET_NAME = 'public-practice';
+
+function isStaffRole(role: unknown): boolean {
+  return role === 'STAFF' || role === 'ADMIN';
+}
+
 const scenarioIdSchema = z
   .union([z.number().int().positive(), z.string().trim().min(1)])
   .optional();
 
 export const sessionRouter = router({
   /**
-   * Start a new conversation session (any authenticated user).
-   * Creates an auto-assigned invitation and session in one step.
+   * Start a new conversation session (any authenticated user, guests included).
+   * Creates an auto-assigned invitation and session in one step. Staff pick
+   * the quota preset; everyone else gets PUBLIC_PRESET_NAME.
    *
    * Supports two modes:
    * 1. Predefined scenario: provide scenarioId
@@ -67,7 +80,8 @@ export const sessionRouter = router({
     .input(
       z
         .object({
-          presetName: z.string(),
+          // Honoured for STAFF/ADMIN only; ignored for everyone else.
+          presetName: z.string().optional(),
           // Option 1: Predefined scenario
           scenarioId: scenarioIdSchema,
           // Option 2: Custom scenario (provide elaborated result from preview)
@@ -86,9 +100,10 @@ export const sessionRouter = router({
         })
     )
     .mutation(async ({ ctx, input }) => {
-      // Get quota preset
+      const presetName =
+        isStaffRole(ctx.user.role) && input.presetName ? input.presetName : PUBLIC_PRESET_NAME;
       const preset = await ctx.prisma.quotaPreset.findUnique({
-        where: { name: input.presetName },
+        where: { name: presetName },
       });
 
       if (!preset) {
@@ -102,10 +117,10 @@ export const sessionRouter = router({
 
       // Predefined scenario path
       if (input.scenarioId) {
-				const scenario = await ctx.prisma.scenario.findUnique({
-					where: { id: input.scenarioId } as ScenarioWhereUnique,
-					select: { id: true, name: true, slug: true },
-				});
+        const scenario = await ctx.prisma.scenario.findUnique({
+          where: { id: input.scenarioId } as ScenarioWhereUnique,
+          select: { id: true, name: true, slug: true },
+        });
 
         if (!scenario) {
           throw new TRPCError({
