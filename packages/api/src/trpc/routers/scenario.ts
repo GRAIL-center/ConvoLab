@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { elaborateDescription } from '../../lib/elaborate.js';
+import { SafetyCheckUnavailableError, screenAndElaborate } from '../../lib/customScenarioSafety.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { publicProcedure, router } from '../procedures.js';
 
@@ -62,10 +62,12 @@ export const scenarioRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        const result = await elaborateDescription(input.description);
+        // Safety screen first (fails closed), then the partner is written.
+        const result = await screenAndElaborate(input.description, { logger: ctx.req?.log });
 
-        // Track AI refusals for visibility into what users are trying
-        if (!result.success) {
+        // Track AI refusals for visibility into what users are trying. A
+        // safety hit is logged by category only, never with the text.
+        if (!result.success && !('safetyCategory' in result)) {
           await track(
             ctx.prisma,
             TelemetryEvents.AI_REFUSAL,
@@ -82,6 +84,9 @@ export const scenarioRouter = router({
         return result;
       } catch (error) {
         const err = error as Error;
+        if (error instanceof SafetyCheckUnavailableError) {
+          throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: err.message });
+        }
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
           message: `Failed to elaborate scenario: ${err.message}`,
