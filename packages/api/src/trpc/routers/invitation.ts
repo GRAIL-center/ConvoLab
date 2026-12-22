@@ -4,15 +4,11 @@ import { Role } from '@workspace/database';
 import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
 import { issueAuthToken } from '../../lib/authToken.js';
-import {
-  SafetyCheckUnavailableError,
-  screenAndElaborate,
-} from '../../lib/customScenarioSafety.js';
+import { SafetyCheckUnavailableError, screenAndElaborate } from '../../lib/customScenarioSafety.js';
 import { getInvitationQuotaStatus, parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
-import { protectedProcedure, publicProcedure, router, staffProcedure } from '../procedures.js';
-
+import { publicProcedure, router, staffProcedure } from '../procedures.js';
 
 // Base64url token format (32 bytes = 43 chars, no padding)
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Invalid token format');
@@ -453,7 +449,9 @@ export const invitationRouter = router({
     // batch-fetch the related scenarios/users/session-counts explicitly
     // instead of one query per invitation.
     const scenarioIds = [...new Set(invitations.map((inv: any) => inv.scenarioId).filter(Boolean))];
-    const linkedUserIds = [...new Set(invitations.map((inv: any) => inv.linkedUserId).filter(Boolean))];
+    const linkedUserIds = [
+      ...new Set(invitations.map((inv: any) => inv.linkedUserId).filter(Boolean)),
+    ];
     const invitationIds = invitations.map((inv: any) => inv.id);
 
     // Scenario/user ids are looked up by document id individually rather than
@@ -464,7 +462,10 @@ export const invitationRouter = router({
     const [scenarios, linkedUsers, sessions] = await Promise.all([
       Promise.all(
         scenarioIds.map((id) =>
-          ctx.prisma.scenario.findUnique({ where: { id }, select: { id: true, name: true, slug: true } })
+          ctx.prisma.scenario.findUnique({
+            where: { id },
+            select: { id: true, name: true, slug: true },
+          })
         )
       ),
       Promise.all(
@@ -512,7 +513,8 @@ export const invitationRouter = router({
   /**
    * Get available quota presets (any authenticated user).
    */
-  getPresets: protectedProcedure.query(async ({ ctx }) => {
+  // Staff only (#324): the preset names are internal, and only staff choose one.
+  getPresets: staffProcedure.query(async ({ ctx }) => {
     const presets = await ctx.prisma.quotaPreset.findMany({
       orderBy: { sortOrder: 'asc' },
     });
@@ -593,7 +595,9 @@ export const invitationRouter = router({
       );
       const notesWithResearchers = observationNotes.map((note: any) => ({
         ...note,
-        researcher: note.researcherId ? (researcherById.get(String(note.researcherId)) ?? null) : null,
+        researcher: note.researcherId
+          ? (researcherById.get(String(note.researcherId)) ?? null)
+          : null,
       }));
 
       const quota = parseQuota(invitation.quota);
@@ -633,9 +637,7 @@ export const invitationRouter = router({
             role: m.role as 'user' | 'partner' | 'coach',
             content: m.content,
             timestamp:
-              m.timestamp instanceof Date
-                ? m.timestamp.toISOString()
-                : String(m.timestamp),
+              m.timestamp instanceof Date ? m.timestamp.toISOString() : String(m.timestamp),
           })),
         })),
         observationNotes: notesWithResearchers,

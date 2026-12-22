@@ -15,7 +15,7 @@
  *
  * Used by:
  * - Invite.tsx (guests claiming custom invitations)
- * - ScenarioList.tsx (staff quick-start)
+ * - ScenarioList.tsx (the /home quick-start)
  */
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
