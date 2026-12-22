@@ -325,9 +325,32 @@ function CustomScenarioModal({ onClose }: CustomScenarioModalProps) {
   );
 }
 
-/** Personal-conversation personas (#319) after the political scenarios. */
-function personasLast(a: Scenario, b: Scenario): number {
-  return Number(a.audience === 'interpersonal') - Number(b.audience === 'interpersonal');
+function ScenarioCard({ scenario, onSelect }: { scenario: Scenario; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="text-left rounded-2xl p-6 transition-all group
+                 bg-white dark:bg-[rgba(40,40,40,0.9)]
+                 border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
+                 hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
+                 hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
+                 shadow-sm"
+    >
+      <h3 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">{scenario.name}</h3>
+      <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
+        {scenario.description}
+      </p>
+      <div className="mt-4 flex items-baseline gap-2 text-sm">
+        <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
+          You'll talk with:
+        </span>
+        <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
+          {scenario.partnerPersona}
+        </span>
+      </div>
+    </button>
+  );
 }
 
 export function ScenarioList() {
@@ -335,15 +358,12 @@ export function ScenarioList() {
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  // Interpersonal personas (#319) are offered to staff only for now.
+  // "Create Your Own" writes a partner from any free text with no safety
+  // check, so it is staff-only; everyone else describes their own situation
+  // through a personal persona's "Yes" path, which is checked (Hanna, 21 Dec 2026).
   const { data: authData } = useQuery(trpc.auth.me.queryOptions());
   const isStaff = authData?.user?.role === 'ADMIN' || authData?.user?.role === 'STAFF';
-  const listInput = isStaff ? { includeInterpersonal: true } : undefined;
-  const {
-    data: scenarios,
-    isLoading,
-    isError,
-  } = useQuery(trpc.scenario.list.queryOptions(listInput));
+  const { data: scenarios, isLoading, isError } = useQuery(trpc.scenario.list.queryOptions());
 
   if (isLoading) {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">Loading scenarios...</p>;
@@ -361,70 +381,75 @@ export function ScenarioList() {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">No scenarios available.</p>;
   }
 
+  const all = scenarios as Scenario[];
+  const general = all.filter((s) => s.audience !== 'interpersonal');
+  const personal = all.filter((s) => s.audience === 'interpersonal');
+
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[...(scenarios as Scenario[])].sort(personasLast).map((scenario) => (
-          <button
+        {general.map((scenario) => (
+          <ScenarioCard
             key={scenario.id}
+            scenario={scenario}
+            onSelect={() => setSelectedScenario(scenario)}
+          />
+        ))}
+
+        {/* Create Your Own card */}
+        {isStaff && (
+          <button
             type="button"
-            onClick={() => setSelectedScenario(scenario)}
-            className="text-left rounded-2xl p-6 transition-all group
-                       bg-white dark:bg-[rgba(40,40,40,0.9)]
-                       border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
-                       hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
-                       hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
-                       shadow-sm"
+            onClick={() => setShowCustomModal(true)}
+            className="text-left rounded-2xl p-6 transition-all
+                     bg-[rgba(130,167,161,0.08)] dark:bg-[rgba(212,232,229,0.05)]
+                     border border-[rgba(130,167,161,0.3)] dark:border-[rgba(212,232,229,0.15)]
+                     hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.3)]
+                     hover:bg-[rgba(130,167,161,0.12)] dark:hover:bg-[rgba(212,232,229,0.08)]
+                     shadow-sm"
           >
-            {scenario.audience === 'interpersonal' && (
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[rgba(60,140,130,1)] dark:text-[rgba(134,199,194,0.9)]">
-                Personal conversation · staff preview
-              </p>
-            )}
-            <h2 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">
-              {scenario.name}
+            <h2 className="text-base font-semibold text-gray-800 dark:text-[#EBEBEB]">
+              Create Your Own
             </h2>
-            <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
-              {scenario.description}
+            <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] leading-relaxed">
+              Describe any conversation partner you want to practice with.
             </p>
             <div className="mt-4 flex items-baseline gap-2 text-sm">
               <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
                 You'll talk with:
               </span>
               <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-                {scenario.partnerPersona}
+                Anyone you need to talk to
               </span>
             </div>
           </button>
-        ))}
-
-        {/* Create Your Own card */}
-        <button
-          type="button"
-          onClick={() => setShowCustomModal(true)}
-          className="text-left rounded-2xl p-6 transition-all
-                     bg-[rgba(130,167,161,0.08)] dark:bg-[rgba(212,232,229,0.05)]
-                     border border-[rgba(130,167,161,0.3)] dark:border-[rgba(212,232,229,0.15)]
-                     hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.3)]
-                     hover:bg-[rgba(130,167,161,0.12)] dark:hover:bg-[rgba(212,232,229,0.08)]
-                     shadow-sm"
-        >
-          <h2 className="text-base font-semibold text-gray-800 dark:text-[#EBEBEB]">
-            Create Your Own
-          </h2>
-          <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] leading-relaxed">
-            Describe any conversation partner you want to practice with.
-          </p>
-          <div className="mt-4 flex items-baseline gap-2 text-sm">
-            <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
-              You'll talk with:
-            </span>
-            <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-              Anyone you need to talk to
-            </span>
-          </div>
-        </button>
+        )}
       </div>
+
+      {/* Personal-conversation personas (#319), open to everyone in their own
+          section below the other scenarios (Hanna, 21 Dec 2026). */}
+      {personal.length > 0 && (
+        <section aria-labelledby="home-personal-conversations" className="mt-10">
+          <h3
+            id="home-personal-conversations"
+            className="text-lg font-semibold text-gray-900 dark:text-[#EBEBEB]"
+          >
+            Personal conversations
+          </h3>
+          <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-[#A0A0A0]">
+            A friend, a partner, a parent, a boss. Practice a hard conversation from your own life.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {personal.map((scenario) => (
+              <ScenarioCard
+                key={scenario.id}
+                scenario={scenario}
+                onSelect={() => setSelectedScenario(scenario)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {selectedScenario && (
         <PresetModal scenario={selectedScenario} onClose={() => setSelectedScenario(null)} />

@@ -895,7 +895,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     onClick={dismissSafetyPause}
                     className="w-full rounded-lg bg-[rgba(40,110,100,1)] px-4 py-3 font-medium text-white hover:bg-[rgba(30,90,82,1)] sm:flex-1"
                   >
-                    Back to the conversation
+                    {needsSetup ? 'Back to setup' : 'Back to the conversation'}
                   </button>
                 </>
               }

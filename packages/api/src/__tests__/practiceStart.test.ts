@@ -1,6 +1,7 @@
 import { Role } from '@workspace/database';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { practiceRouter } from '../trpc/routers/practice.js';
+import { scenarioRouter } from '../trpc/routers/scenario.js';
 import { createTestScenario } from './fixtures/scenario.js';
 import { testPrisma } from './setup.js';
 
@@ -78,5 +79,39 @@ describe('practice.start captcha gate', () => {
     expect(
       await testPrisma.conversationSession.findMany({ where: { userId: 'deleted-user-id' } })
     ).toHaveLength(0);
+  });
+});
+
+describe('interpersonal personas are open to everyone (#319, Hanna 21 Dec 2026)', () => {
+  let personaId: number | string;
+
+  beforeEach(async () => {
+    const persona = await createTestScenario(
+      testPrisma,
+      { name: 'A friend who keeps cancelling', slug: 'interpersonal-friend-cancels' },
+      2
+    );
+    await testPrisma.scenario.update({
+      where: { id: persona.id },
+      data: { isActive: true, audience: 'interpersonal' },
+    });
+    personaId = persona.id;
+    await seedPracticePreset();
+  });
+
+  it('lists them for a visitor with no account', async () => {
+    const caller = scenarioRouter.createCaller(makeContext(null));
+    const list = await caller.list();
+    expect(list.map((s) => s.id)).toContain(personaId);
+  });
+
+  it('lets a signed-in account start one from the practice page', async () => {
+    const user = await testPrisma.user.create({ data: { role: Role.USER, name: 'Signed In' } });
+    const caller = practiceRouter.createCaller(makeContext(user.id));
+    const result = await caller.start({ scenarioId: personaId });
+    const session = await testPrisma.conversationSession.findUnique({
+      where: { id: result.sessionId },
+    });
+    expect(session?.scenarioId).toBe(personaId);
   });
 });

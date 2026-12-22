@@ -1,9 +1,9 @@
 /**
  * The support screen the safety layer shows instead of a role-play (#319).
  *
- * ⚠️ PLACEHOLDER WORDING. Not approved. Hanna must approve the wording and the
- * resource list before this ships beyond internal testing (decision 5,
- * 18 Dec 2026). Phone numbers were checked against each organization's own
+ * ⚠️ DRAFT WORDING, shown with a visible "Draft wording" tag until Hanna
+ * approves the wording and the resource list (decision 5, 18 Dec 2026; still
+ * open 21 Dec 2026, when the personas opened to everyone). Phone numbers were checked against each organization's own
  * site on 18 Dec 2026; see the PR for which were verified and how.
  */
 
@@ -38,9 +38,14 @@ const RAINN: Resource = {
     'Call 800-656-4673 (800.656.HOPE) or text HOPE to 64673, any time. Free and confidential.',
   href: 'tel:18006564673',
 };
+// Childhelp re-checked on childhelphotline.org and childhelp.org/hotline,
+// 21 Dec 2026: "for anyone concerned about or affected by child abuse",
+// call, text or chat 24/7. Kept for adults worried about a child (Hanna,
+// 21 Dec: the app is for adults, so the wording says who it is for).
 const CHILDHELP: Resource = {
   name: 'Childhelp National Child Abuse Hotline',
-  detail: 'Call 1-800-422-4453.',
+  detail:
+    'For adults worried about a child. Call 1-800-422-4453 or text GO to the same number, any time. Free and confidential.',
   href: 'tel:18004224453',
 };
 
@@ -62,7 +67,7 @@ const COPY: Record<SafetyCategory, { heading: string; body: string; resources: R
   },
   child_abuse: {
     heading: "Let's pause here",
-    body: "What you describe may mean a child is not safe. We can't role-play this, but people who know how to help are available:",
+    body: "What you describe may mean a child is not safe. We can't role-play this. If you're worried about a child, trained counselors can help you think through what to do:",
     resources: [CHILDHELP],
   },
   minor: {
@@ -114,7 +119,9 @@ export function SupportScreen({
       )}
       {showEmergency && (
         <p className="mt-4 text-sm text-gray-600 dark:text-[#A0A0A0]">
-          If you are in immediate danger, call 911.
+          {category === 'child_abuse'
+            ? 'If a child is in danger right now, call 911.'
+            : 'If you are in immediate danger, call 911.'}
         </p>
       )}
       {actions && <div className="mt-6 flex flex-col gap-3 sm:flex-row">{actions}</div>}
