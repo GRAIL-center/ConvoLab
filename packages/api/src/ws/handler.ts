@@ -47,6 +47,14 @@ export async function registerWebSocketHandler(fastify: FastifyInstance): Promis
 
       // Auth check: must have valid session cookie and session must belong to that user
       if (!userId || session.userId !== userId) {
+        fastify.log.warn(
+          {
+            event: 'ws_auth_failed',
+            sessionId,
+            reason: userId ? 'not_owner' : 'signed_out',
+          },
+          'WebSocket auth failed'
+        );
         send(socket, {
           type: 'error',
           code: 'AUTH_FAILED',
@@ -225,6 +233,14 @@ export async function registerWebSocketHandler(fastify: FastifyInstance): Promis
       const access = await verifyObserverAccess(prisma, userId);
 
       if (!access.allowed) {
+        fastify.log.warn(
+          {
+            event: 'ws_auth_failed',
+            sessionId,
+            reason: 'observer_forbidden',
+          },
+          'Observer WebSocket auth failed'
+        );
         send(socket, {
           type: 'error',
           code: 'AUTH_FAILED',

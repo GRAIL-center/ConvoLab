@@ -245,6 +245,17 @@ export const userRouter = router({
         data: { role },
       });
 
+      ctx.req.log.info(
+        {
+          event: 'user_role_changed',
+          actorId: ctx.user.id,
+          targetUserId: id,
+          oldRole: targetUser.role,
+          newRole: role,
+        },
+        'user role changed'
+      );
+
       // Log the role change
       await track(ctx.prisma, 'user_role_changed', {
         targetUserId: id,

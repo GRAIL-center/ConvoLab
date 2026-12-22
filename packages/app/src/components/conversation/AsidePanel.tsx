@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import Markdown from 'react-markdown';
 import type { AsideError, AsideMessage } from '../../hooks/useConversationSocket';
+import { SafeMarkdown } from './SafeMarkdown';
 
 // Prose-like styling for markdown content (matching MessageBubble)
 const markdownClasses = `
@@ -35,7 +35,7 @@ function AsideMessageBubble({ message }: { message: AsideMessage }) {
         <div
           className={`max-w-[85%] rounded-lg px-3 py-2 bg-gray-200 dark:bg-gray-600 border border-gray-300 dark:border-gray-500 text-[#1A1A1A] dark:text-[#EBEBEB] ${markdownClasses}`}
         >
-          <Markdown>{content}</Markdown>
+          <SafeMarkdown>{content}</SafeMarkdown>
         </div>
       </div>
     );
@@ -47,7 +47,7 @@ function AsideMessageBubble({ message }: { message: AsideMessage }) {
       <div
         className={`max-w-[85%] rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 ${markdownClasses}`}
       >
-        <Markdown>{content}</Markdown>
+        <SafeMarkdown>{content}</SafeMarkdown>
         {isStreaming && <span className="ml-1 animate-pulse">|</span>}
       </div>
     </div>
