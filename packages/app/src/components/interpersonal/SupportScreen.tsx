@@ -1,10 +1,10 @@
 /**
  * The support screen the safety layer shows instead of a role-play (#319).
  *
- * ⚠️ DRAFT WORDING, shown with a visible "Draft wording" tag until Hanna
- * approves the wording and the resource list (decision 5, 18 Dec 2026; still
- * open 21 Dec 2026, when the personas opened to everyone). Phone numbers were checked against each organization's own
- * site on 18 Dec 2026; see the PR for which were verified and how.
+ * The wording is not formally approved. On 22 Dec 2026 Hanna chose to mark the
+ * personal-conversation feature as a whole "Beta" (BetaBadge) instead of a
+ * "Draft wording" tag on this screen. Phone numbers were checked against each
+ * organization's own site on 18 Dec 2026 (Childhelp again 21 Dec); see the PR.
  */
 
 export type SafetyCategory =
@@ -94,9 +94,6 @@ export function SupportScreen({
   const showEmergency = category !== 'harassment_or_manipulation';
   return (
     <div role="alert" aria-live="polite">
-      <p className="mb-3 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-        Draft wording, pending review
-      </p>
       <h2 className="text-xl font-bold text-gray-900 dark:text-[#EBEBEB]">{copy.heading}</h2>
       <p className="mt-2 text-gray-700 dark:text-[#B5B5B5]">{copy.body}</p>
       {copy.resources.length > 0 && (

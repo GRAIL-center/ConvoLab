@@ -9,6 +9,7 @@
  */
 import { useState } from 'react';
 import { AnimatedEllipsis } from '../CustomScenarioForm';
+import { BetaBadge } from './BetaBadge';
 
 export interface SetupQuestion {
   id: string;
@@ -82,7 +83,9 @@ export function PersonaSetup({
 
   return (
     <div className="mx-auto w-full max-w-2xl py-4 text-left">
-      <h2 className="font-serif text-3xl text-[#2e2b25] dark:text-[#f2efe7]">Before you start</h2>
+      <h2 className="font-serif text-3xl text-[#2e2b25] dark:text-[#f2efe7]">
+        Before you start <BetaBadge className="ml-1" />
+      </h2>
 
       <p className={`mt-4 ${labelClass} text-base`}>
         Do you have a particular conflict with {partnerName} in mind?

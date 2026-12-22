@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { PersonaDetailsModal } from './PersonaDetailsModal';
+import { BetaBadge } from '../../components/interpersonal/BetaBadge';
 import { Reveal } from './Reveal';
 import { avatarLetter, isPersonalScenario, practiceWithName } from './scenarioDisplay';
 import { accent, muted, primaryButton, secondaryButton, serif, textLink } from './ui';
@@ -224,11 +225,11 @@ export function PersonaPicker({
                 id="personal-conversations"
                 className={`${serif} text-[1.5rem] font-medium tracking-[-0.02em]`}
               >
-                Personal conversations
+                Personal conversations <BetaBadge className="ml-1" />
               </h2>
               <p className={`mx-auto mt-2 max-w-lg text-[0.95rem] leading-relaxed ${muted}`}>
                 A friend, a partner, a parent, a boss. Practice a hard conversation from your own
-                life.
+                life. This is new, and we're still improving it.
               </p>
             </Reveal>
             <ul className="mt-8 flex list-none flex-wrap justify-center gap-6 p-0">

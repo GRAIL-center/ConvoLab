@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CustomScenarioForm, type ElaboratedScenario } from './CustomScenarioForm';
+import { BetaBadge } from './interpersonal/BetaBadge';
 
 interface Scenario {
   id: number | string;
@@ -358,11 +359,6 @@ export function ScenarioList() {
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  // "Create Your Own" writes a partner from any free text with no safety
-  // check, so it is staff-only; everyone else describes their own situation
-  // through a personal persona's "Yes" path, which is checked (Hanna, 21 Dec 2026).
-  const { data: authData } = useQuery(trpc.auth.me.queryOptions());
-  const isStaff = authData?.user?.role === 'ADMIN' || authData?.user?.role === 'STAFF';
   const { data: scenarios, isLoading, isError } = useQuery(trpc.scenario.list.queryOptions());
 
   if (isLoading) {
@@ -396,34 +392,33 @@ export function ScenarioList() {
           />
         ))}
 
-        {/* Create Your Own card */}
-        {isStaff && (
-          <button
-            type="button"
-            onClick={() => setShowCustomModal(true)}
-            className="text-left rounded-2xl p-6 transition-all
+        {/* Create Your Own card. Open to everyone again (Hanna, 22 Dec 2026). Note: unlike the
+            personas' "Yes" path, its free text gets no safety check. */}
+        <button
+          type="button"
+          onClick={() => setShowCustomModal(true)}
+          className="text-left rounded-2xl p-6 transition-all
                      bg-[rgba(130,167,161,0.08)] dark:bg-[rgba(212,232,229,0.05)]
                      border border-[rgba(130,167,161,0.3)] dark:border-[rgba(212,232,229,0.15)]
                      hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.3)]
                      hover:bg-[rgba(130,167,161,0.12)] dark:hover:bg-[rgba(212,232,229,0.08)]
                      shadow-sm"
-          >
-            <h2 className="text-base font-semibold text-gray-800 dark:text-[#EBEBEB]">
-              Create Your Own
-            </h2>
-            <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] leading-relaxed">
-              Describe any conversation partner you want to practice with.
-            </p>
-            <div className="mt-4 flex items-baseline gap-2 text-sm">
-              <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
-                You'll talk with:
-              </span>
-              <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-                Anyone you need to talk to
-              </span>
-            </div>
-          </button>
-        )}
+        >
+          <h2 className="text-base font-semibold text-gray-800 dark:text-[#EBEBEB]">
+            Create Your Own
+          </h2>
+          <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] leading-relaxed">
+            Describe any conversation partner you want to practice with.
+          </p>
+          <div className="mt-4 flex items-baseline gap-2 text-sm">
+            <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
+              You'll talk with:
+            </span>
+            <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
+              Anyone you need to talk to
+            </span>
+          </div>
+        </button>
       </div>
 
       {/* Personal-conversation personas (#319), open to everyone in their own
@@ -434,10 +429,11 @@ export function ScenarioList() {
             id="home-personal-conversations"
             className="text-lg font-semibold text-gray-900 dark:text-[#EBEBEB]"
           >
-            Personal conversations
+            Personal conversations <BetaBadge className="ml-1" />
           </h3>
           <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-[#A0A0A0]">
             A friend, a partner, a parent, a boss. Practice a hard conversation from your own life.
+            This is new, and we're still improving it.
           </p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {personal.map((scenario) => (
