@@ -19,6 +19,8 @@ export interface ScenarioInfo {
 	name: string;
 	description: string;
 	partnerPersona: string;
+	/** Starter chips for the empty chat; absent = the generic OPENING_PROMPTS. */
+	openingPrompts?: string[];
 	/** Interpersonal practice session (#319): no partisan starters. */
 	interpersonal?: boolean;
 	/** The partner's first name, when known (interpersonal sessions). */

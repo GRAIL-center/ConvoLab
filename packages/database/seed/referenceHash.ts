@@ -30,6 +30,7 @@ export const SCENARIO_HASH_FIELDS = [
   'partnerUseWebSearch',
   'coachUseWebSearch',
   'isActive',
+  'openingPrompts',
 ] as const;
 
 /** Every field a seeded quota preset document is allowed to carry. */

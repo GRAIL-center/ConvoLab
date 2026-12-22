@@ -46,9 +46,9 @@ const PREVIEW_SCENARIOS: PracticeScenario[] = [
   },
   {
     id: 'preview-difficult-coworker',
-    name: 'Defensive coworker',
-    partnerPersona: 'Workplace feedback',
-    description: 'Workplace feedback',
+    name: 'Jordan Hale',
+    partnerPersona: 'Contrarian coworker',
+    description: 'Contrarian coworker',
   },
 ];
 

@@ -155,6 +155,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const mobileCoachInputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [partnerDraft, setPartnerDraft] = useState('');
+  const [mobilePrefill, setMobilePrefill] = useState<{ text: string; key: number }>();
   const [coachDraft, setCoachDraft] = useState('');
   const [hasActivatedRails, setHasActivatedRails] = useState(false);
   const [tourKeepsRails, setTourKeepsRails] = useState(false);
@@ -331,6 +332,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     coachMessages.length + asideMessages.filter((m) => m.role === 'coach').length;
   const unreadCoachCount = Math.max(0, coachItemCount - seenCoachCount);
   const isStudySession = study?.source === 'qualtrics_prolific';
+  const starterPrompts = scenario?.openingPrompts?.length
+    ? scenario.openingPrompts
+    : OPENING_PROMPTS;
   const participantTurnCount = mainMessages.filter((m) => m.role === 'user').length;
   const canFinishStudy = !study || participantTurnCount >= study.minParticipantTurns;
   // The soft cap used to be a countdown to the end. It now marks the point where
@@ -651,6 +655,25 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                       ? scenario.intro.body
                       : 'Open with a question. Listen before you push.'}
                   </p>
+                  {/* Phone starters; tablet and desktop show them under the composer.
+                      Interpersonal sessions (#319) get none: the generic list is partisan. */}
+                  {!isStudySession && !scenario?.interpersonal && (
+                    <div className="mt-6 flex flex-col items-center gap-2 md:hidden">
+                      {starterPrompts.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => {
+                            setMobilePrefill({ text: prompt, key: Date.now() });
+                            activateRails(prompt);
+                          }}
+                          className="rounded-2xl border border-[#d8d3c8] px-4 py-2 text-sm text-[#6c675e] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -767,7 +790,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     composerDocked ? 'hidden' : 'pointer-events-auto opacity-100'
                   }`}
                 >
-                  {OPENING_PROMPTS.map((prompt) => (
+                  {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
@@ -808,6 +831,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               partnerName={shortName}
               disabled={isInputDisabled}
               onInputChange={activateRails}
+              prefill={mobilePrefill}
             />
           </div>
         </main>

@@ -489,6 +489,7 @@ export class ConversationManager {
         name: scenario.name,
         description: scenario.description,
         partnerPersona: scenario.partnerPersona,
+        ...(scenario.openingPrompts?.length ? { openingPrompts: scenario.openingPrompts } : {}),
       };
     } else if (this.session.customPartnerPersona) {
       scenarioInfo = {
@@ -1260,7 +1261,7 @@ export class ConversationManager {
     if (role === 'partner') {
       const setup = this.interpersonalSetup();
       if (setup) systemPrompt = `${systemPrompt}\n\n${partnerSetupBlock(setup)}`;
-      systemPrompt = buildPartnerSystemPrompt(systemPrompt);
+      systemPrompt = buildPartnerSystemPrompt(systemPrompt, new Date(), scenario?.slug);
     }
     if (role === 'coach') {
       systemPrompt +=
