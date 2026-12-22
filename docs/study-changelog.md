@@ -20,6 +20,14 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-22 20:31: coach side questions no longer echo the internal "[ASIDE QUESTION]" label (code)
+
+- **Why.** Bug F25 / #321: when a participant asked the coach a private question, the coach (Gemini) sometimes began its answer with the prompt's internal label "[ASIDE QUESTION]", which was shown on screen and saved as is.
+- **What changed** (`packages/api/src/ws/conversation.ts`, new `packages/api/src/lib/asideMarker.ts`, PR #322): the aside instructions gain one line, "Start straight with your answer; never repeat the [ASIDE QUESTION] marker or any other label from this prompt", and a leading "[ASIDE QUESTION]" is stripped from the answer before it is streamed or saved. Nothing else in the coach's main feedback or the partner changed.
+- **Expected effect.** Coaching arm only, and only on private questions to the coach: the label no longer appears; answers are otherwise the same. The control arm has no coach and is unaffected. Answers already saved with the label are left as they are.
+- **Live.** Revision `convolab-api-00168-647` (d203f9c), 100% traffic from 2026-12-22 20:31:53 UTC. Startup reconcile created only the six new general-app interpersonal scenarios; no study scenario prompt changed. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** The aside instructions live in code, not in the session record, so every coach-arm private question answered from 20:31:53 UTC on gets the new line, including sessions that started earlier. The same deploy also shipped #318, #320, #323 and #325, none of which changes the study flow.
+
 ## 2026-12-11 17:58: study contact line moved to a slim page footer, bottom right (code)
 
 - **Why.** Hanna, 11 Dec: the line under the reply box was more prominent than needed; less prominent, bottom right of the page.
