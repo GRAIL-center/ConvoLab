@@ -10,11 +10,11 @@ import {
 import { competingLengthRules } from './competingLengthRules.js';
 
 describe('interpersonal persona scenarios (#319)', () => {
-  it('seeds the six confirmed personas, all with the interpersonal audience', () => {
+  it('seeds all eight presets with the interpersonal audience', () => {
     expect(INTERPERSONAL_SCENARIOS.map((s) => s.slug)).toEqual(
       INTERPERSONAL_IDS.map((id) => `interpersonal-${id}`)
     );
-    expect(INTERPERSONAL_SCENARIOS).toHaveLength(6);
+    expect(INTERPERSONAL_SCENARIOS).toHaveLength(8);
     for (const s of INTERPERSONAL_SCENARIOS) {
       expect(s.audience).toBe('interpersonal');
       expect(s.partnerUseWebSearch).toBe(false);
