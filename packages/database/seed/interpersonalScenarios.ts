@@ -37,6 +37,8 @@ export const INTERPERSONAL_IDS = [
   'boss-workload',
   'parent-comments',
   'roommate-chores',
+  'friend-loan',
+  'group-project',
 ] as const;
 
 export type InterpersonalId = (typeof INTERPERSONAL_IDS)[number];
@@ -148,6 +150,18 @@ const PERSONA_CARDS: PersonaCard[] = [
     name: 'A roommate and chores',
     description: 'Get a roommate to share the dishes and the trash.',
     partnerPersona: 'Sam, your roommate',
+  },
+  {
+    id: 'friend-loan',
+    name: 'A friend who has not repaid a loan',
+    description: 'Ask a friend to repay a loan after they missed the agreed date.',
+    partnerPersona: 'Sam, your friend',
+  },
+  {
+    id: 'group-project',
+    name: 'A teammate who missed a draft deadline',
+    description: 'Agree on a realistic handoff before your group presentation.',
+    partnerPersona: 'Alex, your group-project teammate',
   },
 ];
 

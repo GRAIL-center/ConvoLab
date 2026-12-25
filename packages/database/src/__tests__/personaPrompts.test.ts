@@ -231,6 +231,8 @@ describe('supplied persona prompts', () => {
       'interpersonal-boss-workload',
       'interpersonal-parent-comments',
       'interpersonal-roommate-chores',
+      'interpersonal-friend-loan',
+      'interpersonal-group-project',
     ]);
   });
 
