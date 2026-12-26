@@ -1261,7 +1261,10 @@ export class ConversationManager {
     if (role === 'partner') {
       const setup = this.interpersonalSetup();
       if (setup) systemPrompt = `${systemPrompt}\n\n${partnerSetupBlock(setup)}`;
-      systemPrompt = buildPartnerSystemPrompt(systemPrompt, new Date(), scenario?.slug);
+      systemPrompt = buildPartnerSystemPrompt(systemPrompt, new Date(), {
+        scenarioSlug: scenario?.slug,
+        interpersonal: isInterpersonalSession(this.session),
+      });
     }
     if (role === 'coach') {
       systemPrompt +=

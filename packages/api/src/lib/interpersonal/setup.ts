@@ -203,7 +203,7 @@ export function partnerSetupBlock(setup: PersonaSetup): string {
   lines.push(
     partnerStarts(setup)
       ? 'You are the one bringing this up. Raise it in your own words, the way this person would.'
-      : 'The user is the one bringing this up.'
+      : 'The user is the one bringing this up. You were not expecting it.'
   );
   if (setup.history === 'some') {
     lines.push('You have talked about this once or twice before, and it did not get settled.');
