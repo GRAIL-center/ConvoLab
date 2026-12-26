@@ -162,11 +162,9 @@ describe('pointed questions for the Difficult Coworker only (#267)', () => {
   });
 
   it('difficult-coworker gets the same policy with only the last line swapped', () => {
-    const final = buildPartnerSystemPrompt(
-      seededPrompt('difficult-coworker'),
-      NOW,
-      'difficult-coworker'
-    );
+    const final = buildPartnerSystemPrompt(seededPrompt('difficult-coworker'), NOW, {
+      scenarioSlug: 'difficult-coworker',
+    });
     expect(final).not.toContain(NO_FOLLOW_UP_QUESTIONS_LINE);
     expect(final.endsWith(`\n${CHALLENGE_QUESTIONS_LINE}`)).toBe(true);
     const policy = partnerResponsePolicy('difficult-coworker');
@@ -187,11 +185,9 @@ describe('pointed questions for the Difficult Coworker only (#267)', () => {
 
   it('study prompts passed with a pilot slug keep the unchanged policy', () => {
     for (const slug of STUDY_SLUGS) {
-      const final = buildPartnerSystemPrompt(
-        buildStudyPrompt(seededPrompt(slug), 'Taxes'),
-        NOW,
-        slug
-      );
+      const final = buildPartnerSystemPrompt(buildStudyPrompt(seededPrompt(slug), 'Taxes'), NOW, {
+        scenarioSlug: slug,
+      });
       expect(final.endsWith(PARTNER_RESPONSE_POLICY)).toBe(true);
     }
   });
