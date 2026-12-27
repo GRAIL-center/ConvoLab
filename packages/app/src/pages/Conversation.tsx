@@ -10,8 +10,11 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CoachPanel } from '../components/conversation/CoachPanel';
+import { focusOpenedDialog } from '../components/conversation/dialogFocus';
+import { keepFocusOnPress } from '../components/conversation/keepFocusOnPress';
 import { LappMetricsPanel } from '../components/conversation/LappMetricsPanel';
 import { MessageList } from '../components/conversation/MessageList';
+import { mainThreadScrollKey, scrollPaneToEnd } from '../components/conversation/messagePaneScroll';
 import { MobileMessageInput } from '../components/conversation/MobileMessageInput';
 import { MobileSheet } from '../components/conversation/MobileSheet';
 import { ConversationTour } from '../components/conversation/tour/ConversationTour';
@@ -153,7 +156,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // coach tab's copy needs its own ref. Sharing one would point the quick-prompt
   // focus at whichever textarea mounted last, which is the invisible one.
   const mobileCoachInputRef = useRef<HTMLTextAreaElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  // The message pane is the only thing that scrolls to the newest message:
+  // scrollIntoView also panned the iPhone web view and hid the reply box (B36).
+  const messagePaneRef = useRef<HTMLDivElement>(null);
+  const safetyDialogRef = useRef<HTMLDivElement>(null);
   const [partnerDraft, setPartnerDraft] = useState('');
   const [mobilePrefill, setMobilePrefill] = useState<{ text: string; key: number }>();
   const [coachDraft, setCoachDraft] = useState('');
@@ -184,6 +190,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     dismissSafetyPause,
     replayLastMoment,
     replayedAttempt,
+    replayPending,
+    bouncedMessage,
     sendSetup,
     isSettingUp,
     setupNotice,
@@ -205,12 +213,6 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     },
   });
 
-  // Auto-scroll main messages
-  // biome-ignore lint/correctness/useExhaustiveDependencies: messages triggers scroll, not consumed in body
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
   // The keyboard opening shrinks the message pane from the bottom, which would
   // hide the latest reply behind it. Keep the end of the thread in view while
   // typing.
@@ -219,7 +221,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     if (!vv) return;
     const keepEndInView = () => {
       if (document.activeElement instanceof HTMLTextAreaElement) {
-        messagesEndRef.current?.scrollIntoView({ block: 'end' });
+        scrollPaneToEnd(messagePaneRef.current);
       }
     };
     vv.addEventListener('resize', keepEndInView);
@@ -314,6 +316,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     scenario?.interpersonal === true &&
     hasParticipantMessage &&
     !isStreaming &&
+    !replayPending &&
     status === 'connected' &&
     lastMain?.role === 'partner' &&
     !lastMain.isStreaming &&
@@ -358,8 +361,42 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // (14 Oct audit, finding 3).
   // Interpersonal personas (#319): "Before you start" comes before the first turn.
   const needsSetup = scenario?.interpersonal === true && scenario.setup?.done === false;
-  const isInputDisabled =
-    isStreaming || isAsideStreaming || isQuotaExhausted || hardStopped || needsSetup;
+  // Two kinds of "can't send" (B38). Locked: the conversation cannot take a
+  // reply at all, so the box is disabled. Busy: a reply (or a replay) is on
+  // its way, so sending waits, but the box stays enabled and read-only so a
+  // phone keeps its focus and keyboard. A replay in flight holds the server's
+  // processing lock, so it counts as busy too (B40).
+  const isInputLocked = isQuotaExhausted || hardStopped || needsSetup;
+  const isInputBusy = isStreaming || isAsideStreaming || replayPending;
+  const isInputDisabled = isInputLocked || isInputBusy;
+
+  // Scroll the pane to the newest message when the conversation with the
+  // partner changes, not on every coach delta (B36). Coming back from the
+  // coach tab counts too: the hidden pane could not scroll.
+  const mainScrollKey = mainThreadScrollKey(mainMessages);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key and the tab trigger the scroll
+  useEffect(() => {
+    scrollPaneToEnd(messagePaneRef.current, isStreaming ? 'auto' : 'smooth');
+  }, [mainScrollKey, mobileView]);
+
+  // A message the server refused before storing it comes back to the reply
+  // box, with a short notice (B32/B40). Anything typed since stays after it.
+  useEffect(() => {
+    if (!bouncedMessage) return;
+    setPartnerDraft((prev) =>
+      prev.trim() ? `${bouncedMessage.text}\n${prev}` : bouncedMessage.text
+    );
+    setMobilePrefill({ text: bouncedMessage.text, key: bouncedMessage.key });
+  }, [bouncedMessage]);
+
+  // The support screen (B43): close the keyboard, move focus into it, and
+  // close the progress sheet so nothing else is open behind it.
+  useEffect(() => {
+    if (!safetyPause) return;
+    setIsMetricsSheetOpen(false);
+    focusOpenedDialog(safetyDialogRef.current, document.activeElement as HTMLElement | null);
+  }, [safetyPause]);
+  const behindDialog = !!safetyPause;
 
   // While the coach tab is showing the participant is looking at the thread,
   // so new coach output arriving is already read.
@@ -461,12 +498,18 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const surveyUnlocked = !isStudySession || studyFinishUnlocked;
 
   return (
+    // Side insets keep a landscape iPhone's notch off the page (#248 step 1).
     <div
-      className="flex h-dvh flex-col bg-[#f6f5f0] text-[#24221d] dark:bg-[#11110f] dark:text-[#dedbd4]"
+      className="flex h-dvh flex-col bg-[#f6f5f0] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-[#24221d] dark:bg-[#11110f] dark:text-[#dedbd4]"
       style={keyboardViewportHeight ? { height: keyboardViewportHeight } : undefined}
     >
-      {/* Slim on phones so the keyboard leaves room for the conversation. */}
-      <header className="flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4">
+      {/* Slim on phones so the keyboard leaves room for the conversation.
+          The top inset keeps Back clear of the status bar and camera, where
+          iOS swallows taps (B37, #248 step 1); it is 0 in a desktop browser. */}
+      <header
+        inert={behindDialog}
+        className="flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top))] dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4 sm:pt-[calc(1rem+env(safe-area-inset-top))]"
+      >
         <div className="flex min-w-0 items-center gap-2 sm:gap-5">
           {!isStudySession && (
             <button
@@ -537,14 +580,17 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       </header>
 
       {isStudySession && (showCanFinishNotice || showWrapSoon) && (
-        <div className="border-b border-[#ddd8cc] bg-[#fbfaf6] px-4 py-2 text-center text-sm text-[#6a655c] dark:border-[#2b2925] dark:bg-[#151513] dark:text-[#aaa59b]">
+        <div
+          inert={behindDialog}
+          className="border-b border-[#ddd8cc] bg-[#fbfaf6] px-4 py-2 text-center text-sm text-[#6a655c] dark:border-[#2b2925] dark:bg-[#151513] dark:text-[#aaa59b]"
+        >
           {showWrapSoon
             ? 'Wrapping up soon. Finish your current thought when ready.'
             : 'You can continue as long as you like, or head to the survey whenever you are ready.'}
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div inert={behindDialog} className="flex flex-1 overflow-hidden">
         <aside
           data-tour="lapp"
           className={`hidden shrink-0 overflow-hidden border-r border-[#ddd8cc] bg-[#fbfaf6] transition-[width,opacity] duration-500 ease-out dark:border-[#2b2925] dark:bg-[#151513] xl:flex ${lappRailWidth} ${
@@ -625,6 +671,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           )}
 
           <div
+            ref={messagePaneRef}
             className={`flex-1 overflow-y-auto px-4 py-6 md:px-8 ${
               composerDocked ? 'pb-8 md:pb-56' : 'pb-8'
             } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
@@ -698,7 +745,6 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     </p>
                   </div>
                 )}
-                <div ref={messagesEndRef} />
               </div>
             )}
           </div>
@@ -712,7 +758,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 : 'pointer-events-none bg-transparent py-0'
             } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
             style={{
-              top: composerDocked ? 'calc(100% - 196px)' : '58%',
+              // Lifted clear of the iPad home bar; the inset is 0 on desktop.
+              top: composerDocked ? 'calc(100% - 196px - env(safe-area-inset-bottom, 0px))' : '58%',
               transform: composerDocked ? 'translateY(0)' : 'translateY(-50%)',
             }}
           >
@@ -771,11 +818,14 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                         : `Reply to ${shortName}...`
                   }
                   rows={1}
-                  disabled={isInputDisabled}
-                  className="min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-base text-[#24221d] outline-none placeholder:text-[#8c877d] disabled:opacity-50 dark:text-[#efece4] dark:placeholder:text-[#77736b]"
+                  disabled={isInputLocked}
+                  readOnly={isInputBusy}
+                  aria-disabled={isInputBusy || undefined}
+                  className="min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-base text-[#24221d] outline-none placeholder:text-[#8c877d] disabled:opacity-50 aria-disabled:opacity-50 dark:text-[#efece4] dark:placeholder:text-[#77736b]"
                 />
                 <button
                   type="button"
+                  {...keepFocusOnPress}
                   onClick={handleSendPartner}
                   disabled={isInputDisabled || !partnerDraft.trim()}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#24221d] text-white transition-colors hover:bg-[#3a362f] disabled:bg-[#e0ddd4] disabled:text-[#928d84] dark:bg-[#eeeae1] dark:text-[#151513] dark:hover:bg-white dark:disabled:bg-[#2d2b27] dark:disabled:text-[#77736b]"
@@ -784,6 +834,11 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   <SendIcon />
                 </button>
               </div>
+              {bouncedMessage && (
+                <output className="mt-2 block px-2 text-sm text-[#8a5a3c] dark:text-[#d9a77f]">
+                  {bouncedMessage.notice}
+                </output>
+              )}
               {!isStudySession && !scenario?.interpersonal && (
                 <div
                   className={`mt-4 flex flex-wrap justify-center gap-3 transition-opacity duration-300 ${
@@ -812,7 +867,8 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
             </div>
           </div>
 
-          <div className={mobileView === 'coach' || needsSetup ? 'hidden' : 'md:hidden'}>
+          {/* shrink-0: the message pane gives way, never the reply box (B44). */}
+          <div className={mobileView === 'coach' || needsSetup ? 'hidden' : 'shrink-0 md:hidden'}>
             {(canReplay || replayedAttempt) && (
               <div className="space-y-2 px-3 pt-2">
                 {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
@@ -829,9 +885,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 sendMessage(content);
               }}
               partnerName={shortName}
-              disabled={isInputDisabled}
+              disabled={isInputLocked}
+              busy={isInputBusy}
+              keyboardOpen={keyboardViewportHeight !== null}
               onInputChange={activateRails}
               prefill={mobilePrefill}
+              notice={bouncedMessage?.notice}
             />
           </div>
         </main>
@@ -864,7 +923,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           contact stays on screen for the whole conversation. A slim page
           footer, right-aligned, so it never covers the coach panel's input. */}
       {isStudySession && (
-        <footer className="hidden shrink-0 px-4 pt-0.5 pb-1.5 text-right text-[11px] text-[#9a958b] md:block dark:text-[#6c685f]">
+        <footer
+          inert={behindDialog}
+          className="hidden shrink-0 px-4 pt-0.5 pb-1.5 text-right text-[11px] text-[#9a958b] md:block dark:text-[#6c685f]"
+        >
           Questions about the study? Email Hanna Sistek at{' '}
           <a
             href={`mailto:${STUDY_CONTACT_EMAIL}`}
@@ -895,14 +957,18 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       </MobileSheet>
 
       {/* Interpersonal sessions (#319): the safety layer paused the role-play. */}
+      {/* The rest of the page is inert while it is open, so focus stays in it
+          (B43). Padded clear of the status bar and home bar (B37). */}
       {safetyPause && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
+          ref={safetyDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] outline-none sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-label="Support"
         >
-          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-[rgba(40,40,40,0.98)] sm:p-6">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-[rgba(40,40,40,0.98)] sm:p-6">
             <SupportScreen
               category={safetyPause as SafetyCategory}
               actions={
@@ -945,10 +1011,14 @@ function ReplayButton({ onClick, partnerName }: { onClick: () => void; partnerNa
   );
 }
 
-/** What the user wrote before replaying, kept in view until they send again. */
+/**
+ * What the user wrote before replaying, kept in view until they send again.
+ * Capped and scrollable: a long first try pushed the phone's reply box off
+ * a small screen (B44).
+ */
 function ReplayedAttempt({ text }: { text: string }) {
   return (
-    <div className="mb-3 rounded-xl border border-dashed border-[#d8d3c8] bg-[#fbfaf6] px-3 py-2 text-sm text-[#6a655c] dark:border-[#34312c] dark:bg-[#1b1a17] dark:text-[#9d9890]">
+    <div className="mb-3 max-h-[4.75rem] overflow-y-auto rounded-xl border border-dashed border-[#d8d3c8] bg-[#fbfaf6] px-3 py-2 text-sm text-[#6a655c] dark:border-[#34312c] dark:bg-[#1b1a17] dark:text-[#9d9890]">
       <span className="font-medium">Your first try:</span> “{text}”{' '}
       <span>Say it differently this time.</span>
     </div>
