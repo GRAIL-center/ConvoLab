@@ -235,7 +235,14 @@ function CustomScenarioModal({ canPickPreset, onClose }: CustomScenarioModalProp
     startSession.mutate({
       presetName: canPickPreset ? (selectedPreset ?? undefined) : undefined,
       customDescription: confirmedScenario.description,
-      elaborated: confirmedScenario.elaborated,
+      elaborated: {
+        name: confirmedScenario.elaborated.name,
+        persona: confirmedScenario.elaborated.persona,
+        partnerPrompt: confirmedScenario.elaborated.partnerPrompt,
+        coachPrompt: confirmedScenario.elaborated.coachPrompt,
+      },
+      // Lets the server keep the previewed prompts instead of rewriting them (B28).
+      signature: confirmedScenario.elaborated.signature,
     });
   };
 

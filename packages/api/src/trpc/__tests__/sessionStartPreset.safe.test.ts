@@ -16,7 +16,12 @@ vi.mock('../../../../database/src/firestoreClient', () => ({
 // module (and so the same fake) the routers get through ctx.prisma.
 vi.mock('@workspace/database', () => import('../../../../database/index'));
 
+// Create Your Own prompts are stored only with scenario.elaborate's signature
+// (B28, #329); sign the fixture below the way elaborate would.
+process.env.SESSION_KEY ||= 'ab'.repeat(32);
+
 const { prisma } = await import('../../../../database/index');
+const { signElaboration } = await import('../../lib/elaborationSignature');
 const { sessionRouter, PUBLIC_PRESET_NAME } = await import('../routers/session');
 const { invitationRouter } = await import('../routers/invitation');
 
@@ -69,14 +74,16 @@ async function quotaOf(sessionId: string) {
   return invitation?.quota as { tokens: number; label: string };
 }
 
+const elaborated = {
+  name: 'Roommate',
+  persona: 'Sam, a roommate',
+  partnerPrompt: 'You are Sam.',
+  coachPrompt: 'Coach the user.',
+};
 const custom = {
   customDescription: 'My roommate never does the dishes',
-  elaborated: {
-    name: 'Roommate',
-    persona: 'Sam, a roommate',
-    partnerPrompt: 'You are Sam.',
-    coachPrompt: 'Coach the user.',
-  },
+  elaborated,
+  signature: signElaboration('My roommate never does the dishes', elaborated) ?? undefined,
 };
 
 beforeEach(async () => {
