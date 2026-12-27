@@ -1,11 +1,10 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
-import { SafetyCheckUnavailableError, screenAndElaborate } from '../../lib/customScenarioSafety.js';
-import { type ElaboratedPrompts, verifyElaboration } from '../../lib/elaborationSignature.js';
 import { parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
+import { trustedCustomPrompts } from '../../lib/trustedCustomPrompts.js';
 import { protectedProcedure, publicProcedure, router } from '../procedures.js';
 
 type SessionSummarySource = {
@@ -109,50 +108,6 @@ function mayStartScenario(
 ): boolean {
   if (isStaff) return true;
   return scenario.isActive === true && scenario.audience !== 'pilot';
-}
-
-/**
- * The prompts to store for a Create Your Own session (B28, #329). The client's
- * prompts are used only when they carry scenario.elaborate's signature over
- * exactly these prompts and this description. Otherwise (an old client that
- * drops the signature, or a forged request) the server screens the
- * description and writes the partner itself, ignoring the client's prompts.
- */
-async function trustedCustomPrompts(
-  description: string,
-  elaborated: ElaboratedPrompts,
-  signature: string | undefined,
-  deps: Parameters<typeof screenAndElaborate>[1]
-): Promise<ElaboratedPrompts> {
-  if (verifyElaboration(signature, description, elaborated)) {
-    return {
-      name: elaborated.name,
-      persona: elaborated.persona,
-      partnerPrompt: elaborated.partnerPrompt,
-      coachPrompt: elaborated.coachPrompt,
-    };
-  }
-  let result: Awaited<ReturnType<typeof screenAndElaborate>>;
-  try {
-    result = await screenAndElaborate(description, deps);
-  } catch (error) {
-    if (error instanceof SafetyCheckUnavailableError) {
-      throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: error.message });
-    }
-    throw new TRPCError({
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'We could not set up this conversation just now. Please try again.',
-    });
-  }
-  if (!result.success) {
-    throw new TRPCError({ code: 'BAD_REQUEST', message: result.refusalReason });
-  }
-  return {
-    name: result.name,
-    persona: result.persona,
-    partnerPrompt: result.partnerPrompt,
-    coachPrompt: result.coachPrompt,
-  };
 }
 
 const scenarioIdSchema = z
