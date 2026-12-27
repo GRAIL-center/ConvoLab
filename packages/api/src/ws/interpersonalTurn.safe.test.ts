@@ -78,7 +78,7 @@ function makeManager(overrides: Record<string, unknown> = {}) {
     session as never,
     logger as never
   );
-  return { manager, sent, usageLog, session, logger };
+  return { manager, sent, usageLog, invitation, session, logger };
 }
 
 const types = (sent: Sent[]) => sent.map((m) => m.type);
@@ -610,6 +610,54 @@ describe('#329 server fixes', () => {
         if (saved === undefined) delete process.env.ELABORATION_MODEL;
         else process.env.ELABORATION_MODEL = saved;
       }
+    });
+  });
+
+  describe('B48: coach asides are held to the quota', () => {
+    it('an aside with the quota exhausted makes no model call and gets quota:exhausted', async () => {
+      // No invitation found reads as exhausted, as for a main turn.
+      const { manager, sent, usageLog } = makeManager({ invitationId: 'inv-1' });
+      await manager.handleAsideStart('t1', 'How do I open without sounding accusing?');
+      expect(types(sent)).toEqual(['quota:exhausted', 'aside:error']);
+      expect(sent.at(-1)).toMatchObject({ type: 'aside:error', threadId: 't1' });
+      expect(usageLog.create).not.toHaveBeenCalled(); // no safety or coach call
+      expect(createMessage).not.toHaveBeenCalled();
+
+      // isProcessing was released: a main turn is answered with the same gate.
+      sent.length = 0;
+      await manager.handleUserMessage('Maya, you always cancel on me.');
+      expect(types(sent)).toEqual(['quota:exhausted']);
+    });
+
+    it('an aside within the quota is answered and logged against the invitation', async () => {
+      const { manager, sent, usageLog, invitation } = makeManager({ invitationId: 'inv-1' });
+      invitation.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        quota: { tokens: 100_000 },
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      });
+      await manager.handleAsideStart('t1', 'How do I open without sounding accusing?');
+      expect(types(sent)).not.toContain('quota:exhausted');
+      expect(types(sent)).toContain('aside:done');
+      expect(usageLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ streamType: 'aside', invitationId: 'inv-1' }),
+      });
+    });
+
+    it('study sessions (no invitation) are not quota-checked, as for their main turns', async () => {
+      const { manager, sent, invitation } = makeManager({
+        scenario: null,
+        customDescription: 'Study topic: Healthcare',
+        customPartnerPersona: 'Mark Johnson',
+        customPartnerPrompt: 'You are Mark.',
+        customCoachPrompt: 'Coach.',
+        studySource: 'qualtrics_prolific',
+        studyCondition: 1,
+        studyCoachEnabled: true,
+      });
+      await manager.handleAsideStart('t1', 'How do I ask about his view on costs?');
+      expect(invitation.findUnique).not.toHaveBeenCalled();
+      expect(types(sent)).toContain('aside:done');
     });
   });
 

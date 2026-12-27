@@ -2202,6 +2202,21 @@ export class ConversationManager {
     this.activeAsideController = new AbortController();
 
     try {
+      // Same quota gate as a main turn (B48, #329), before any model call
+      // (the safety screen included). quota:exhausted locks the conversation
+      // as it does for a main turn; aside:error releases the aside box. A
+      // session without an invitation (study, /pilot) passes, as its main
+      // turns do.
+      if (this.session.invitationId && !(await this.checkQuotaAllowed())) {
+        send(this.out, { type: 'quota:exhausted' });
+        send(this.out, {
+          type: 'aside:error',
+          threadId,
+          error: 'This conversation has used up its allowance.',
+        });
+        return;
+      }
+
       const userMsg = await this.persistMessage('user', question, {
         messageType: 'aside',
         asideThreadId: threadId,
