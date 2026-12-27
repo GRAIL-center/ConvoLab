@@ -1,6 +1,8 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
+import { SafetyCheckUnavailableError, screenAndElaborate } from '../../lib/customScenarioSafety.js';
+import { type ElaboratedPrompts, verifyElaboration } from '../../lib/elaborationSignature.js';
 import { parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
@@ -62,6 +64,97 @@ function isStaffRole(role: unknown): boolean {
   return role === 'STAFF' || role === 'ADMIN';
 }
 
+/**
+ * New conversations a non-staff user may start through startNew in 24 hours
+ * (B28, #329). Each one mints a fresh public-practice invitation, i.e. a fresh
+ * token quota, so without a cap the quota means nothing. Counts every session
+ * the user started in the window, whatever started it. Deliberately minimal;
+ * see open PR #277 for fuller practice limits.
+ */
+export const DAILY_START_LIMIT = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function timeOf(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'string' || typeof value === 'number') return new Date(value).getTime();
+  if (value && typeof (value as { toDate?: unknown }).toDate === 'function') {
+    return (value as { toDate: () => Date }).toDate().getTime();
+  }
+  return Number.NaN;
+}
+
+async function assertUnderDailyStartLimit(userId: string): Promise<void> {
+  // Equality on userId only (single-field index, the same query /home's
+  // history uses); the time window is applied here, not in Firestore.
+  const sessions = await listSessions({ userId });
+  const since = Date.now() - DAY_MS;
+  const recent = sessions.filter((s) => timeOf(s.startedAt) >= since).length;
+  if (recent >= DAILY_START_LIMIT) {
+    throw new TRPCError({
+      code: 'TOO_MANY_REQUESTS',
+      message: 'You have started a lot of conversations today. Please come back tomorrow.',
+    });
+  }
+}
+
+/**
+ * What a non-staff user may start by scenario id: what the public picker
+ * lists (scenario.list: active, not a pilot persona). practice.start also
+ * refuses inactive scenarios. Staff and admins may start any scenario, as
+ * before.
+ */
+function mayStartScenario(
+  scenario: { isActive?: unknown; audience?: unknown },
+  isStaff: boolean
+): boolean {
+  if (isStaff) return true;
+  return scenario.isActive === true && scenario.audience !== 'pilot';
+}
+
+/**
+ * The prompts to store for a Create Your Own session (B28, #329). The client's
+ * prompts are used only when they carry scenario.elaborate's signature over
+ * exactly these prompts and this description. Otherwise (an old client that
+ * drops the signature, or a forged request) the server screens the
+ * description and writes the partner itself, ignoring the client's prompts.
+ */
+async function trustedCustomPrompts(
+  description: string,
+  elaborated: ElaboratedPrompts,
+  signature: string | undefined,
+  deps: Parameters<typeof screenAndElaborate>[1]
+): Promise<ElaboratedPrompts> {
+  if (verifyElaboration(signature, description, elaborated)) {
+    return {
+      name: elaborated.name,
+      persona: elaborated.persona,
+      partnerPrompt: elaborated.partnerPrompt,
+      coachPrompt: elaborated.coachPrompt,
+    };
+  }
+  let result: Awaited<ReturnType<typeof screenAndElaborate>>;
+  try {
+    result = await screenAndElaborate(description, deps);
+  } catch (error) {
+    if (error instanceof SafetyCheckUnavailableError) {
+      throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: error.message });
+    }
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'We could not set up this conversation just now. Please try again.',
+    });
+  }
+  if (!result.success) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: result.refusalReason });
+  }
+  return {
+    name: result.name,
+    persona: result.persona,
+    partnerPrompt: result.partnerPrompt,
+    coachPrompt: result.coachPrompt,
+  };
+}
+
 const scenarioIdSchema = z
   .union([z.number().int().positive(), z.string().trim().min(1)])
   .optional();
@@ -94,14 +187,19 @@ export const sessionRouter = router({
               coachPrompt: z.string(),
             })
             .optional(),
+          // From scenario.elaborate; without a valid one the server rewrites
+          // the prompts itself (B28).
+          signature: z.string().max(200).optional(),
         })
         .refine((data) => data.scenarioId || (data.customDescription && data.elaborated), {
           message: 'Either scenarioId or customDescription+elaborated must be provided',
         })
     )
     .mutation(async ({ ctx, input }) => {
-      const presetName =
-        isStaffRole(ctx.user.role) && input.presetName ? input.presetName : PUBLIC_PRESET_NAME;
+      const isStaff = isStaffRole(ctx.user.role);
+      if (!isStaff) await assertUnderDailyStartLimit(String(ctx.user.id));
+
+      const presetName = isStaff && input.presetName ? input.presetName : PUBLIC_PRESET_NAME;
       const preset = await ctx.prisma.quotaPreset.findUnique({
         where: { name: presetName },
       });
@@ -119,10 +217,10 @@ export const sessionRouter = router({
       if (input.scenarioId) {
         const scenario = await ctx.prisma.scenario.findUnique({
           where: { id: input.scenarioId } as ScenarioWhereUnique,
-          select: { id: true, name: true, slug: true },
+          select: { id: true, name: true, slug: true, isActive: true, audience: true },
         });
 
-        if (!scenario) {
+        if (!scenario || !mayStartScenario(scenario, isStaff)) {
           throw new TRPCError({
             code: 'NOT_FOUND',
             message: 'Scenario not found',
@@ -166,13 +264,19 @@ export const sessionRouter = router({
       }
 
       // Custom scenario path
-      const { customDescription, elaborated } = input;
-      if (!customDescription || !elaborated) {
+      const { customDescription } = input;
+      if (!customDescription || !input.elaborated) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Custom scenario requires description and elaborated prompts',
         });
       }
+      const elaborated = await trustedCustomPrompts(
+        customDescription,
+        input.elaborated,
+        input.signature,
+        { logger: ctx.req?.log }
+      );
 
       const invitation = await ctx.prisma.invitation.create({
         data: {

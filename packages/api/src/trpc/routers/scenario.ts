@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { SafetyCheckUnavailableError, screenAndElaborate } from '../../lib/customScenarioSafety.js';
+import { signElaboration } from '../../lib/elaborationSignature.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { publicProcedure, router } from '../procedures.js';
 
@@ -81,6 +82,11 @@ export const scenarioRouter = router({
           );
         }
 
+        if (result.success) {
+          // startNew stores client-sent prompts only with this signature (B28).
+          const signature = signElaboration(input.description, result);
+          return signature ? { ...result, signature } : result;
+        }
         return result;
       } catch (error) {
         const err = error as Error;
