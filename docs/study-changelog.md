@@ -20,6 +20,15 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-27 19:24: two more general-app practice personas (prompts)
+
+- **Why.** Issue #319: Nebras added two practice personas to the six chosen with Tomer on 18 Dec (Hanna approved, 27 Dec).
+- **What changed** (PRs #327 and #334): the "personal" section of the scenario picker gains "A friend who has not repaid a loan" (partner Jamie) and "A teammate who missed a draft deadline" (partner Taylor, set in a private message). Each has its own partner and coach prompt and the shared persona rules; the setup starts both at "defensive".
+- **What did not change.** Study and pilot scenarios: the assembled partner prompts are byte-identical (`partnerPromptFrozen.safe.test.ts`), and the startup reconcile created only the two new scenarios (21 unchanged, 0 updated). The two personas are general-app scenarios (`audience: interpersonal`) and never appear in study sessions.
+- **Expected effect.** None on study sessions. General-app users see eight persona cards instead of six.
+- **Live.** Revision `convolab-api-00172-tlc` (main a6a5d15), 100% traffic from about 2026-12-27 19:24 UTC; reconcile logged at 19:24:46 UTC (`interpersonal-friend-loan`, `interpersonal-group-project` created). No test sessions were created on the live site for this deploy.
+- **Sessions affected.** General-app sessions started on the two new personas from 19:24 UTC on. No study session.
+
 ## 2026-12-27 02:05: reply box and error handling in the conversation screen (code)
 
 - **Why.** Issue #329: fixes from a review of the persona work. Most of it touches only the general app (personas, Create Your Own), but three small changes are in conversation code that the study pages share.
