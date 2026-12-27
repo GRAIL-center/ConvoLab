@@ -30,8 +30,8 @@ vi.mock('../lib/telemetry.js', () => ({
   track: vi.fn(),
 }));
 
+import { INTERPERSONAL_SCENARIOS } from '@workspace/database';
 import { ConversationManager } from './conversation.js';
-import { INTERPERSONAL_SCENARIOS } from '../../../database/seed/interpersonalScenarios.js';
 
 type Sent = { type: string; [k: string]: unknown };
 

@@ -1,7 +1,7 @@
 /**
  * "Before you start": the short setup that tailors a persona (#319).
  *
- * Hanna and Tomer, 19 Dec 2026: the intake tailors the six fixed personas
+ * Hanna and Tomer, 19 Dec 2026: the intake tailors the fixed personas
  * rather than building a persona from scratch. Every question is a dropdown.
  * Four of them also offer "Something else", a short answer in the user's own
  * words (Hanna, 21 Dec); those words are safety-checked before the
@@ -121,6 +121,8 @@ const DEFAULT_REACTION: Record<string, string> = {
   'interpersonal-boss-workload': 'dismissive',
   'interpersonal-parent-comments': 'withdrawn',
   'interpersonal-roommate-chores': 'deflects',
+  'interpersonal-friend-loan': 'defensive',
+  'interpersonal-group-project': 'defensive',
 };
 
 const DEFAULTS: PersonaSetup = {
