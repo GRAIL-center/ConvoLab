@@ -374,10 +374,41 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // partner changes, not on every coach delta (B36). Coming back from the
   // coach tab counts too: the hidden pane could not scroll.
   const mainScrollKey = mainThreadScrollKey(mainMessages);
+  // Whether the reader is at the end of the thread, so content that grows
+  // later (tone labels, web fonts, a reloaded history) keeps them there.
+  const stickToEndRef = useRef(true);
+  const prevScrollKeyRef = useRef('0');
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key and the tab trigger the scroll
   useEffect(() => {
-    scrollPaneToEnd(messagePaneRef.current, isStreaming ? 'auto' : 'smooth');
+    stickToEndRef.current = true;
+    // The first load of a thread jumps; later turns glide.
+    const firstLoad = prevScrollKeyRef.current === '0';
+    prevScrollKeyRef.current = mainScrollKey;
+    scrollPaneToEnd(messagePaneRef.current, isStreaming || firstLoad ? 'auto' : 'smooth');
   }, [mainScrollKey, mobileView]);
+
+  // The thread can grow after it was scrolled to the end: a tone label lands
+  // on the last message, fonts finish loading. Those changes are not new
+  // turns, so the effect above does not run; without this the newest reply
+  // ended up behind the floating reply box on wide screens. Only the pane
+  // scrolls, never the page (B36).
+  const paneHasThread = !needsSetup && mainMessages.length > 0;
+  useEffect(() => {
+    const pane = messagePaneRef.current;
+    if (!pane || !paneHasThread || typeof ResizeObserver === 'undefined') return;
+    const onScroll = () => {
+      stickToEndRef.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 120;
+    };
+    const observer = new ResizeObserver(() => {
+      if (stickToEndRef.current) scrollPaneToEnd(pane);
+    });
+    for (const child of Array.from(pane.children)) observer.observe(child);
+    pane.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      pane.removeEventListener('scroll', onScroll);
+    };
+  }, [paneHasThread]);
 
   // A message the server refused before storing it comes back to the reply
   // box, with a short notice (B32/B40). Anything typed since stays after it.
