@@ -9,7 +9,11 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <!-- viewport-fit=cover lets the page draw under the iPhone status bar and
+         home bar, and makes env(safe-area-inset-*) report their size, so the
+         headers and reply box can pad themselves clear (#248 step 1, B37).
+         Desktop browsers report 0 insets, so the web layout is unchanged. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>ConvoLab</title>
   </head>
   <body>

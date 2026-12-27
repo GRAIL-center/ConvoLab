@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { wsUrl } from "../lib/apiUrl";
 import { wsProtocols } from "../lib/authToken";
+import { bounceNotice, removeOptimisticUserMessage } from "./sendBounce";
 import { lastStreamingIndex, removeAt, replaceAt } from "./streamingMessages";
 
 export type EntityId = string | number;
@@ -190,6 +191,14 @@ export interface AsideError {
 	message: string;
 }
 
+/** A message the server refused before storing it, handed back to the composer. */
+export interface BouncedMessage {
+	text: string;
+	notice: string;
+	/** Changes on every bounce, so the same text bounced twice still refills. */
+	key: number;
+}
+
 interface UseConversationSocketResult {
 	status: ConnectionStatus;
 	scenario: ScenarioInfo | null;
@@ -214,6 +223,13 @@ interface UseConversationSocketResult {
 		answers: Record<string, string>,
 		own?: { situation: string; partnerName?: string },
 	) => void;
+	/** True from asking for a replay until the server answers (B40). */
+	replayPending: boolean;
+	/**
+	 * The last message the server refused, to put back in the reply box
+	 * (B32/B40). Cleared by the next send.
+	 */
+	bouncedMessage: BouncedMessage | null;
 	/** True while the server sets up the persona (rewriting it can take ~15 s). */
 	isSettingUp: boolean;
 	/** Why the user's own description could not be used, if it could not. */
@@ -289,6 +305,10 @@ export function useConversationSocket(
 	const [safetyPause, setSafetyPause] = useState<string | null>(null);
 	const [replayedAttempt, setReplayedAttempt] = useState<string | null>(null);
 	const [isSettingUp, setIsSettingUp] = useState(false);
+	const [replayPending, setReplayPending] = useState(false);
+	const [bouncedMessage, setBouncedMessage] = useState<BouncedMessage | null>(
+		null,
+	);
 	const [setupNotice, setSetupNotice] = useState<string | null>(null);
 	const [error, setError] = useState<ConversationError | null>(null);
 	const [lappScores, setLappScores] = useState<Map<string, LappScore>>(
@@ -329,6 +349,13 @@ export function useConversationSocket(
 	// `history` event before the model has produced anything; this flag keeps
 	// the typing dots up through that gap instead of clearing them.
 	const awaitingPartnerRef = useRef(false);
+	// The message just sent, until the server confirms it with `history`. If
+	// the server refuses it instead, this is the bubble to take back (B32/B40).
+	const pendingSendRef = useRef<{ id: EntityId; content: string } | null>(
+		null,
+	);
+	// Mirrors replayPending for the callbacks (B40).
+	const replayPendingRef = useRef(false);
 
 	// Keep refs in sync with state for use in callbacks
 	useEffect(() => {
@@ -349,8 +376,15 @@ export function useConversationSocket(
 
 	const sendMessage = useCallback(
 		(content: string) => {
-			// Use ref to avoid recreating callback on every isStreaming change
-			if (!content.trim() || isStreamingRef.current) return;
+			// Use ref to avoid recreating callback on every isStreaming change.
+			// While a replay is in flight the server holds its processing lock and
+			// would refuse the message (B40).
+			if (
+				!content.trim() ||
+				isStreamingRef.current ||
+				replayPendingRef.current
+			)
+				return;
 
 			// Optimistically add user message
 			const userMessage: Message = {
@@ -364,8 +398,13 @@ export function useConversationSocket(
 			};
 			setMessages((prev) => [...prev, userMessage]);
 			setReplayedAttempt(null);
+			setBouncedMessage(null);
 
 			if (send({ type: "message", content: content.trim() })) {
+				pendingSendRef.current = {
+					id: userMessage.id,
+					content: userMessage.content,
+				};
 				// Show the typing dots straight away; without them the participant
 				// stares at a still screen while the model starts up.
 				awaitingPartnerRef.current = true;
@@ -395,8 +434,11 @@ export function useConversationSocket(
 	);
 
 	const replayLastMoment = useCallback(() => {
-		if (isStreamingRef.current) return;
-		send({ type: "replay" });
+		if (isStreamingRef.current || replayPendingRef.current) return;
+		if (send({ type: "replay" })) {
+			replayPendingRef.current = true;
+			setReplayPending(true);
+		}
 	}, [send]);
 
 	const startAside = useCallback(
@@ -470,6 +512,12 @@ export function useConversationSocket(
 				setIsStreaming(false);
 				setStreamingRole(null);
 				setIsAsideStreaming(false);
+				// A setup or replay answer that was in flight died with the old
+				// socket; waiting for it would leave the page stuck (B39, B40).
+				setIsSettingUp(false);
+				replayPendingRef.current = false;
+				setReplayPending(false);
+				pendingSendRef.current = null;
 
 				// If reconnecting, request messages since last known
 				if (lastMessageIdRef.current !== null) {
@@ -541,6 +589,7 @@ export function useConversationSocket(
 				switch (msg.type) {
 					case "connected":
 						reconnectAttemptsRef.current = 0;
+						setIsSettingUp(false);
 						setScenario(msg.scenario);
 						setStudy(msg.study ?? null);
 						break;
@@ -553,6 +602,14 @@ export function useConversationSocket(
 						}
 						partnerStreamingContentRef.current = "";
 						coachStreamingContentRef.current = "";
+						// The server stored the message it is echoing back.
+						if (
+							msg.messages.some(
+								(m) => m.role === "user" && m.messageType !== "aside",
+							)
+						) {
+							pendingSendRef.current = null;
+						}
 
 						// Separate main messages from aside messages
 						const mainMessages = msg.messages.filter(
@@ -947,8 +1004,27 @@ export function useConversationSocket(
 						});
 						break;
 
-					case "error":
+					case "error": {
 						awaitingPartnerRef.current = false;
+						// Whatever was being set up or replayed has failed (B39, B40).
+						setIsSettingUp(false);
+						replayPendingRef.current = false;
+						setReplayPending(false);
+						// A message the server refused before storing it: take the
+						// bubble back and return the text to the reply box (B32/B40).
+						const refused = pendingSendRef.current;
+						const notice = bounceNotice(msg.code, msg.message);
+						if (refused && notice) {
+							pendingSendRef.current = null;
+							setMessages((prev) =>
+								removeOptimisticUserMessage(prev, refused.id),
+							);
+							setBouncedMessage({
+								text: refused.content,
+								notice,
+								key: Date.now(),
+							});
+						}
 						setError({
 							code: msg.code,
 							message: msg.message,
@@ -975,6 +1051,7 @@ export function useConversationSocket(
 							return i !== -1 ? removeAt(prev, i) : prev;
 						});
 						break;
+					}
 
 					case "quota:warning":
 						setQuota({
@@ -1051,13 +1128,23 @@ export function useConversationSocket(
 							return next;
 						});
 						setReplayedAttempt(msg.attempt);
+						replayPendingRef.current = false;
+						setReplayPending(false);
 						break;
 					}
 
-					case "safety:pause":
+					case "safety:pause": {
 						// The partner will not answer this turn: end the wait like
 						// quota:exhausted does, and show the support screen.
 						setSafetyPause(msg.category);
+						// The server set the message aside, so it leaves the screen too
+						// (B41). Its optimistic copy carries a client id, so match the
+						// one just sent, else the last unconfirmed user turn.
+						const paused = pendingSendRef.current;
+						pendingSendRef.current = null;
+						setMessages((prev) =>
+							removeOptimisticUserMessage(prev, paused?.id),
+						);
 						if (awaitingPartnerRef.current) {
 							awaitingPartnerRef.current = false;
 							setIsStreaming(false);
@@ -1068,6 +1155,7 @@ export function useConversationSocket(
 							});
 						}
 						break;
+					}
 
 					case "quota:exhausted":
 						setQuota((prev) =>
@@ -1153,6 +1241,8 @@ export function useConversationSocket(
 		replayLastMoment,
 		replayedAttempt,
 		sendSetup,
+		replayPending,
+		bouncedMessage,
 		isSettingUp,
 		setupNotice,
 		// Aside state
