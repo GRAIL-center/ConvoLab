@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CustomScenarioForm, type ElaboratedScenario } from './CustomScenarioForm';
 import { BetaBadge } from './interpersonal/BetaBadge';
+import { presetAccess } from './presetAccess';
 
 interface Scenario {
   id: number | string;
@@ -71,10 +72,12 @@ function PresetPicker({
 interface PresetModalProps {
   scenario: Scenario;
   canPickPreset: boolean;
+  /** False until auth.me says who this is (B45). */
+  roleKnown: boolean;
   onClose: () => void;
 }
 
-function PresetModal({ scenario, canPickPreset, onClose }: PresetModalProps) {
+function PresetModal({ scenario, canPickPreset, roleKnown, onClose }: PresetModalProps) {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
@@ -98,7 +101,7 @@ function PresetModal({ scenario, canPickPreset, onClose }: PresetModalProps) {
   );
 
   const handleStart = () => {
-    if (canPickPreset && !selectedPreset) return;
+    if (!roleKnown || (canPickPreset && !selectedPreset)) return;
     setError(null);
     startSession.mutate({
       scenarioId: scenario.id,
@@ -135,7 +138,9 @@ function PresetModal({ scenario, canPickPreset, onClose }: PresetModalProps) {
         >
           {scenario.name}
         </h3>
-        {canPickPreset ? (
+        {!roleKnown ? (
+          <p className="mb-5 text-sm text-gray-500 dark:text-[#A0A0A0]">Loading…</p>
+        ) : canPickPreset ? (
           <>
             <p className="text-sm text-gray-500 dark:text-[#A0A0A0] mb-4">
               Choose a token quota for this conversation:
@@ -178,7 +183,7 @@ function PresetModal({ scenario, canPickPreset, onClose }: PresetModalProps) {
           <button
             type="button"
             onClick={handleStart}
-            disabled={(canPickPreset && !selectedPreset) || startSession.isPending}
+            disabled={!roleKnown || (canPickPreset && !selectedPreset) || startSession.isPending}
             className="px-4 py-2 text-sm font-medium rounded-lg transition-all
                        bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
                        text-[rgba(40,90,80,1)] dark:text-[#EBEBEB]
@@ -195,10 +200,12 @@ function PresetModal({ scenario, canPickPreset, onClose }: PresetModalProps) {
 
 interface CustomScenarioModalProps {
   canPickPreset: boolean;
+  /** False until auth.me says who this is (B45). */
+  roleKnown: boolean;
   onClose: () => void;
 }
 
-function CustomScenarioModal({ canPickPreset, onClose }: CustomScenarioModalProps) {
+function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenarioModalProps) {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
@@ -230,7 +237,7 @@ function CustomScenarioModal({ canPickPreset, onClose }: CustomScenarioModalProp
   };
 
   const handleStart = () => {
-    if ((canPickPreset && !selectedPreset) || !confirmedScenario) return;
+    if (!roleKnown || (canPickPreset && !selectedPreset) || !confirmedScenario) return;
     setError(null);
     startSession.mutate({
       presetName: canPickPreset ? (selectedPreset ?? undefined) : undefined,
@@ -335,7 +342,9 @@ function CustomScenarioModal({ canPickPreset, onClose }: CustomScenarioModalProp
               <button
                 type="button"
                 onClick={handleStart}
-                disabled={(canPickPreset && !selectedPreset) || startSession.isPending}
+                disabled={
+                  !roleKnown || (canPickPreset && !selectedPreset) || startSession.isPending
+                }
                 className="px-4 py-2 text-sm font-medium rounded-lg transition-all
                            bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
                            text-[rgba(40,90,80,1)] dark:text-[#EBEBEB]
@@ -387,9 +396,12 @@ export function ScenarioList() {
 
   const { data: scenarios, isLoading, isError } = useQuery(trpc.scenario.list.queryOptions());
   // Same query Home already ran, so this comes from the cache.
-  const { data: authData } = useQuery(trpc.auth.me.queryOptions());
-  const role = authData?.user?.role;
-  const canPickPreset = role === 'STAFF' || role === 'ADMIN';
+  const { data: authData, isPending: authPending } = useQuery(trpc.auth.me.queryOptions());
+  // Until auth.me answers, staff would briefly get the non-staff modal and
+  // could start without a quota preset, so Start waits for the role (B45).
+  const access = presetAccess(authData?.user?.role, authPending);
+  const canPickPreset = access === 'staff';
+  const roleKnown = access !== 'unknown';
 
   if (isLoading) {
     return <p className="text-gray-500 dark:text-[#A0A0A0]">Loading scenarios...</p>;
@@ -422,8 +434,7 @@ export function ScenarioList() {
           />
         ))}
 
-        {/* Create Your Own card. Open to everyone again (Hanna, 22 Dec 2026). Note: unlike the
-            personas' "Yes" path, its free text gets no safety check. */}
+        {/* Create Your Own card. Open to everyone again (Hanna, 22 Dec 2026). */}
         <button
           type="button"
           onClick={() => setShowCustomModal(true)}
@@ -481,6 +492,7 @@ export function ScenarioList() {
         <PresetModal
           scenario={selectedScenario}
           canPickPreset={canPickPreset}
+          roleKnown={roleKnown}
           onClose={() => setSelectedScenario(null)}
         />
       )}
@@ -488,6 +500,7 @@ export function ScenarioList() {
       {showCustomModal && (
         <CustomScenarioModal
           canPickPreset={canPickPreset}
+          roleKnown={roleKnown}
           onClose={() => setShowCustomModal(false)}
         />
       )}

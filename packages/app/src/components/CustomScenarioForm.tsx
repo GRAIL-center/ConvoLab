@@ -134,7 +134,9 @@ export function useElaboration() {
     elaborated,
     refusalReason,
     safetyCategory,
-    clearSafety: () => setSafetyCategory(null),
+    // "Change my description" from the support screen: clear the refusal
+    // reason too, or it lands on the refusal screen instead of the form (B42).
+    clearSafety: reset,
     elaborationStep,
     canElaborate,
     // Mutation state
