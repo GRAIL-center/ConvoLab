@@ -24,7 +24,7 @@ describe('screenAndElaborate', () => {
     await expect(
       screenAndElaborate('My manager checks everything.', { classify, elaborate })
     ).resolves.toEqual(written);
-    expect(classify).toHaveBeenCalledWith('"My manager checks everything."');
+    expect(classify).toHaveBeenCalledWith('My manager checks everything.');
     expect(elaborate).toHaveBeenCalledOnce();
   });
 

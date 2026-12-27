@@ -1,4 +1,5 @@
-import { prisma } from '@workspace/database';
+import type { DocumentData, Firestore } from '@google-cloud/firestore';
+import { getFirestoreClient, prisma } from '@workspace/database';
 import type { Message } from '@workspace/database';
 import { createMessageAndIncrementSession } from './atomic.js';
 
@@ -50,6 +51,25 @@ export async function updateMessage(
     where: { id } as any,
     data,
   });
+}
+
+/**
+ * Updates several messages in one Firestore write batch: all of the updates
+ * land or none do (replay a moment, B30 #329). Each `data` replaces the named
+ * top-level fields, as updateMessage does. At most 500 per call (Firestore's
+ * batch limit); callers here update two.
+ */
+export async function updateMessagesInBatch(
+  updates: { id: string; data: Partial<Message> }[],
+  firestore: Firestore = getFirestoreClient()
+): Promise<void> {
+  if (updates.length === 0) return;
+  if (updates.length > 500) throw new Error('updateMessagesInBatch: more than 500 updates');
+  const batch = firestore.batch();
+  for (const { id, data } of updates) {
+    batch.update(firestore.collection('messages').doc(id), data as DocumentData);
+  }
+  await batch.commit();
 }
 
 /**

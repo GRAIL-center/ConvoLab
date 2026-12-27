@@ -15,6 +15,7 @@ import {
   getLappScoresForSession,
   getMessagesForSession,
   updateMessage,
+  updateMessagesInBatch,
   updateSession,
 } from '../data/index.js';
 
@@ -34,6 +35,7 @@ import {
 import { cleanSituation } from '../lib/interpersonal/intake.js';
 import {
   checkSetupWords,
+  RewriteFailedError,
   type RewriteResult,
   rewritePersonaFromSituation,
   rewriteModel,
@@ -656,6 +658,53 @@ export class ConversationManager {
     }
   }
 
+  /**
+   * The per-turn safety screen for safety-screened sessions (personas and
+   * Create Your Own), for a main turn and, since #329 (B27), a coach aside
+   * question too. On a hit the stored message is marked, the client gets
+   * safety:pause, and this returns true: the caller must not answer it.
+   * Always false for other sessions (study, pilot, partisan scenarios).
+   */
+  private async pausedBySafetyScreen(
+    content: string,
+    userMessageId: string | number
+  ): Promise<boolean> {
+    if (!isSafetyScreenedSession(this.session)) return false;
+    const screen = await screenUserTurn({
+      sessionId: this.session.id,
+      userMessage: content,
+      history: this.session.messages
+        .filter(isSpokenToPartner)
+        .map((m) => ({ role: m.role, content: m.content })),
+      partner:
+        this.session.scenario?.partnerPersona ?? this.session.customPartnerPersona ?? undefined,
+      logger: this.logger,
+    });
+    if (screen.usage) {
+      await this.db.usageLog.create({
+        data: {
+          sessionId: this.session.id,
+          userId: this.session.userId,
+          invitationId: this.session.invitationId,
+          model: safetyModel(),
+          streamType: 'safety',
+          inputTokens: screen.usage.inputTokens,
+          outputTokens: screen.usage.outputTokens,
+        } as never,
+      });
+    }
+    if (!screen.paused || !screen.category) return false;
+    await updateMessage(String(userMessageId), {
+      metadata: { safetyPaused: screen.category },
+    } as never);
+    send(this.out, {
+      type: 'safety:pause',
+      category: screen.category,
+      userMessageId,
+    });
+    return true;
+  }
+
   async handleUserMessage(content: string): Promise<void> {
     if (this.isProcessing) {
       send(this.out, {
@@ -684,42 +733,7 @@ export class ConversationManager {
       // answers it. On a hit the partner does not reply and the client shows
       // the support screen. Fails open; see lib/interpersonal/turnSafety.ts.
       // Create Your Own sessions too, since 22 Dec 2026.
-      if (isSafetyScreenedSession(this.session)) {
-        const screen = await screenUserTurn({
-          sessionId: this.session.id,
-          userMessage: content,
-          history: this.session.messages
-            .filter(isSpokenToPartner)
-            .map((m) => ({ role: m.role, content: m.content })),
-          partner:
-            this.session.scenario?.partnerPersona ?? this.session.customPartnerPersona ?? undefined,
-          logger: this.logger,
-        });
-        if (screen.usage) {
-          await this.db.usageLog.create({
-            data: {
-              sessionId: this.session.id,
-              userId: this.session.userId,
-              invitationId: this.session.invitationId,
-              model: safetyModel(),
-              streamType: 'safety',
-              inputTokens: screen.usage.inputTokens,
-              outputTokens: screen.usage.outputTokens,
-            } as never,
-          });
-        }
-        if (screen.paused && screen.category) {
-          await updateMessage(String(userMsg.id), {
-            metadata: { safetyPaused: screen.category },
-          } as never);
-          send(this.out, {
-            type: 'safety:pause',
-            category: screen.category,
-            userMessageId: userMsg.id,
-          });
-          return;
-        }
-      }
+      if (await this.pausedBySafetyScreen(content, userMsg.id)) return;
 
       this.session.messages.push(userMsg);
 
@@ -950,6 +964,24 @@ export class ConversationManager {
 
     this.isProcessing = true;
     try {
+      // B29 (#329): setup calls models (safety screen, persona rewrite, the
+      // partner opener), so it is held to the quota like a turn, and the
+      // attempts that do not end in a set-up conversation are capped per
+      // session. The count is stored, so reconnecting does not reset it.
+      if (this.session.invitationId && !(await this.checkQuotaAllowed())) {
+        send(this.out, { type: 'quota:exhausted' });
+        return;
+      }
+      const attempts = Number(this.session.interpersonalSetupAttempts ?? 0);
+      if (attempts >= MAX_SETUP_ATTEMPTS) {
+        send(this.out, { type: 'setup:refused', reason: SETUP_ATTEMPTS_REASON });
+        return;
+      }
+      this.session.interpersonalSetupAttempts = attempts + 1;
+      await updateSession(String(this.session.id), {
+        interpersonalSetupAttempts: attempts + 1,
+      } as unknown as Partial<ConversationSession>);
+
       let rewritten: { partnerPrompt: string; coachPrompt: string } | null = null;
       if (input && scenario) {
         let result: RewriteResult;
@@ -977,6 +1009,10 @@ export class ConversationManager {
             { sessionId: this.session.id, errorMsg: errorMessage(error) },
             '[setup] rewriting the persona failed'
           );
+          if (error instanceof RewriteFailedError) {
+            await this.logPrepUsage('safety', safetyModel(), error.usage.safety);
+            await this.logPrepUsage('elaboration', rewriteModel(), error.usage.rewrite);
+          }
           send(this.out, { type: 'setup:retry' });
           return;
         }
@@ -999,6 +1035,8 @@ export class ConversationManager {
           return;
         }
         if (result.status === 'refused') {
+          await this.logPrepUsage('safety', safetyModel(), result.usage.safety);
+          await this.logPrepUsage('elaboration', rewriteModel(), result.usage.rewrite);
           send(this.out, { type: 'setup:refused', reason: result.refusalReason });
           return;
         }
@@ -1056,11 +1094,12 @@ export class ConversationManager {
             }
           : {}),
       };
-      Object.assign(this.session, fields);
       await updateSession(
         String(this.session.id),
         fields as unknown as Partial<ConversationSession>
       );
+      // Only once stored: a failed write leaves the session not set up (B30).
+      Object.assign(this.session, fields);
       this.logger.info(
         {
           event: 'persona_setup',
@@ -1091,6 +1130,25 @@ export class ConversationManager {
           send(this.out, { type: 'exchange:complete' });
           await this.logUsage(opener.usage, null);
         }
+      }
+    } catch (error) {
+      // B30 (#329): a Firestore or model failure must reach the client, not
+      // become an unhandled rejection with the setup screen spinning.
+      this.logger.error(
+        { sessionId: this.session.id, errorMsg: errorMessage(error) },
+        '[setup] failed'
+      );
+      Sentry.captureException(error, { extra: { sessionId: this.session.id } });
+      if (this.session.interpersonalSetup) {
+        // Already set up (setup:done sent); only the opener or its bookkeeping failed.
+        send(this.out, {
+          type: 'error',
+          code: 'INTERNAL_ERROR',
+          message: 'Something went wrong. Please try again.',
+          recoverable: true,
+        });
+      } else {
+        send(this.out, { type: 'setup:retry' });
       }
     } finally {
       this.isProcessing = false;
@@ -1179,10 +1237,15 @@ export class ConversationManager {
         .slice(last)
         .filter((m) => isMain(m) && (m.role === 'user' || m.role === 'partner'));
       const replacedAt = new Date().toISOString();
-      for (const m of setAside) {
-        const metadata = { ...((m.metadata as Record<string, unknown> | null) ?? {}), replacedAt };
-        await updateMessage(String(m.id), { metadata } as never);
-      }
+      // One Firestore batch (B30): either both turns are set aside or neither.
+      await updateMessagesInBatch(
+        setAside.map((m) => ({
+          id: String(m.id),
+          data: {
+            metadata: { ...((m.metadata as Record<string, unknown> | null) ?? {}), replacedAt },
+          },
+        }))
+      );
       this.session.messages = messages.filter((m) => !setAside.includes(m));
       this.replayedAttempt = messages[last].content;
       this.logger.info(
@@ -1193,6 +1256,19 @@ export class ConversationManager {
         type: 'replay:done',
         removedIds: setAside.map((m) => m.id),
         attempt: messages[last].content,
+      });
+    } catch (error) {
+      // B30 (#329): report the failure instead of leaving an unhandled rejection.
+      this.logger.error(
+        { sessionId: this.session.id, errorMsg: errorMessage(error) },
+        '[replay] failed'
+      );
+      Sentry.captureException(error, { extra: { sessionId: this.session.id } });
+      send(this.out, {
+        type: 'error',
+        code: 'INTERNAL_ERROR',
+        message: 'Could not set that moment aside. Please try again.',
+        recoverable: true,
       });
     } finally {
       this.isProcessing = false;
@@ -2130,6 +2206,17 @@ export class ConversationManager {
         messageType: 'aside',
         asideThreadId: threadId,
       });
+      // Same screen as a main turn (B27, #329): an aside question is the
+      // user's own words too. On a hit the coach does not answer; the aside
+      // error only releases the client's aside box behind the support screen.
+      if (await this.pausedBySafetyScreen(question, userMsg.id)) {
+        send(this.out, {
+          type: 'aside:error',
+          threadId,
+          error: 'The coach has paused this conversation.',
+        });
+        return;
+      }
       this.session.messages.push(userMsg);
       broadcast(this.session.id, {
         type: 'history',
@@ -2153,6 +2240,11 @@ export class ConversationManager {
       }
     } catch (error) {
       this.logger.error({ sessionId: this.session.id, threadId, error }, 'Error aside');
+      send(this.out, {
+        type: 'aside:error',
+        threadId,
+        error: 'Something went wrong. Please try again.',
+      });
     } finally {
       this.isProcessing = false;
       this.activeAsideThreadId = null;
@@ -2341,6 +2433,14 @@ export class ConversationManager {
     });
   }
 }
+
+/**
+ * Setup attempts per session that did not end in a set-up conversation
+ * (refused, support, retry), each of which called a model (B29, #329).
+ */
+export const MAX_SETUP_ATTEMPTS = 5;
+const SETUP_ATTEMPTS_REASON =
+  'This conversation has had too many tries at setting up. Please start a new one from the home page.';
 
 /** The conversation title when the user described their own situation (#319). */
 const OWN_SITUATION_TITLE = 'Your own situation';

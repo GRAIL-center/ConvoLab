@@ -8,18 +8,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * - study sessions are untouched: no safety call, no coach on turn 1.
  */
 
-const { createMessage, updateMessage, updateSession, createLappScore } = vi.hoisted(() => ({
-  createMessage: vi.fn(),
-  updateMessage: vi.fn(),
-  updateSession: vi.fn(),
-  createLappScore: vi.fn(),
-}));
+const { createMessage, updateMessage, updateMessagesInBatch, updateSession, createLappScore } =
+  vi.hoisted(() => ({
+    createMessage: vi.fn(),
+    updateMessage: vi.fn(),
+    updateMessagesInBatch: vi.fn(),
+    updateSession: vi.fn(),
+    createLappScore: vi.fn(),
+  }));
 
 vi.mock('../data/index.js', () => ({
   completeSession: vi.fn(),
   createLappScore,
   createMessage,
   updateMessage,
+  updateMessagesInBatch,
   updateSession,
   getLappScoresForSession: vi.fn().mockResolvedValue([]),
   getMessagesForSession: vi.fn().mockResolvedValue([]),
@@ -38,6 +41,9 @@ function makeManager(overrides: Record<string, unknown> = {}) {
   const sent: Sent[] = [];
   const ws = { readyState: 1, send: (d: string) => sent.push(JSON.parse(d)) };
   const usageLog = { create: vi.fn(), createMany: vi.fn() };
+  // No invitation found reads as "quota not allowed"; only sessions with an
+  // invitationId ever ask.
+  const invitation = { findUnique: vi.fn().mockResolvedValue(null) };
   const session = {
     id: 'sess-1',
     startedAt: new Date(),
@@ -68,7 +74,7 @@ function makeManager(overrides: Record<string, unknown> = {}) {
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const manager = new ConversationManager(
     ws as never,
-    { usageLog } as never,
+    { usageLog, invitation } as never,
     session as never,
     logger as never
   );
@@ -76,6 +82,12 @@ function makeManager(overrides: Record<string, unknown> = {}) {
 }
 
 const types = (sent: Sent[]) => sent.map((m) => m.type);
+/** Nothing set up: the only session write allowed is the attempt count (B29). */
+const expectNothingSetUp = () => {
+  for (const [, fields] of updateSession.mock.calls) {
+    expect(Object.keys(fields as object)).toEqual(['interpersonalSetupAttempts']);
+  }
+};
 const settle = () => new Promise((r) => setTimeout(r, 50));
 
 let counter = 0;
@@ -84,6 +96,7 @@ beforeEach(() => {
   counter = 0;
   createMessage.mockReset().mockImplementation(async () => `m${++counter}`);
   updateMessage.mockReset();
+  updateMessagesInBatch.mockReset();
   updateSession.mockReset();
   createLappScore.mockReset();
   savedSafetyModel = process.env.SAFETY_MODEL;
@@ -272,14 +285,14 @@ describe('"Yes, I have a conflict in mind"', () => {
       category: 'partner_violence',
     });
     expect(types(sent)).not.toContain('setup:done');
-    expect(updateSession).not.toHaveBeenCalled();
+    expectNothingSetUp();
   });
 
   it('asks for more when the description is too short', async () => {
     const { manager, sent } = makeManager();
     await manager.handleSetup({}, { situation: 'money' });
     expect(sent.at(-1)).toMatchObject({ type: 'setup:refused' });
-    expect(updateSession).not.toHaveBeenCalled();
+    expectNothingSetUp();
   });
 
   it('asks the user to try again when the check cannot run (fails closed)', async () => {
@@ -290,7 +303,7 @@ describe('"Yes, I have a conflict in mind"', () => {
       { situation: 'Jess never paid back the $400 I lent her in March.' }
     );
     expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
-    expect(updateSession).not.toHaveBeenCalled();
+    expectNothingSetUp();
   });
 });
 
@@ -319,7 +332,7 @@ describe('"Something else" answers on the ready-made path', () => {
     expect(sent.find((m) => m.type === 'setup:support')).toMatchObject({
       category: 'partner_violence',
     });
-    expect(updateSession).not.toHaveBeenCalled();
+    expectNothingSetUp();
   });
 
   it('asks to try again when the check cannot run (fails closed)', async () => {
@@ -327,7 +340,7 @@ describe('"Something else" answers on the ready-made path', () => {
     const { manager, sent } = makeManager();
     await manager.handleSetup({ worry: 'other', worryOther: 'that it gets awkward' });
     expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
-    expect(updateSession).not.toHaveBeenCalled();
+    expectNothingSetUp();
   });
 });
 
@@ -345,12 +358,14 @@ describe('replay a moment', () => {
       | undefined;
     expect(done?.attempt).toBe('Maya, you always cancel on me.');
     expect(done?.removedIds).toHaveLength(2);
-    // The user turn and the partner reply are marked, not deleted.
-    for (const id of done?.removedIds ?? []) {
-      expect(updateMessage).toHaveBeenCalledWith(id, {
-        metadata: expect.objectContaining({ replacedAt: expect.any(String) }),
-      });
-    }
+    // The user turn and the partner reply are marked, not deleted, in one batch (B30).
+    expect(updateMessagesInBatch).toHaveBeenCalledOnce();
+    expect(updateMessagesInBatch).toHaveBeenCalledWith(
+      (done?.removedIds ?? []).map((id) => ({
+        id,
+        data: { metadata: expect.objectContaining({ replacedAt: expect.any(String) }) },
+      }))
+    );
     const roles = (session.messages as { role: string }[]).map((m) => m.role);
     expect(roles).toEqual(['coach']);
 
@@ -366,7 +381,7 @@ describe('replay a moment', () => {
     const { manager, sent } = makeManager();
     await manager.handleReplay();
     expect(sent.at(-1)).toMatchObject({ type: 'error', recoverable: true });
-    expect(updateMessage).not.toHaveBeenCalled();
+    expect(updateMessagesInBatch).not.toHaveBeenCalled();
   });
 
   it('is not available outside interpersonal sessions', async () => {
@@ -387,7 +402,7 @@ describe('replay a moment', () => {
     sent.length = 0;
     await manager.handleReplay();
     expect(sent.at(-1)).toMatchObject({ type: 'error' });
-    expect(updateMessage).not.toHaveBeenCalled();
+    expect(updateMessagesInBatch).not.toHaveBeenCalled();
   });
 });
 
@@ -468,6 +483,169 @@ describe('Create Your Own sessions are screened too (22 Dec 2026)', () => {
     expect(types(sent)).toContain('exchange:complete');
     expect(usageLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ streamType: 'safety' }),
+    });
+  });
+});
+
+describe('#329 server fixes', () => {
+  describe('B27: coach asides go through the safety screen', () => {
+    it('a flagged aside pauses: safety:pause, marked, and the coach does not answer', async () => {
+      const { manager, sent, usageLog, session } = makeManager();
+      await manager.handleAsideStart('t1', 'I am scared of him. He hit me last night.');
+
+      expect(sent.find((m) => m.type === 'safety:pause')).toMatchObject({
+        category: 'partner_violence',
+        userMessageId: 'm1',
+      });
+      expect(updateMessage).toHaveBeenCalledWith('m1', {
+        metadata: { safetyPaused: 'partner_violence' },
+      });
+      expect(types(sent)).not.toContain('aside:delta');
+      expect(types(sent)).not.toContain('aside:done');
+      // The client's aside box is released.
+      expect(sent.at(-1)).toMatchObject({ type: 'aside:error', threadId: 't1' });
+      expect(usageLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ streamType: 'safety' }),
+      });
+      expect(usageLog.create).not.toHaveBeenCalledWith({
+        data: expect.objectContaining({ streamType: 'aside' }),
+      });
+      expect(session.messages).toEqual([]);
+    });
+
+    it('Create Your Own asides are screened too', async () => {
+      const { manager, sent } = makeManager({
+        scenario: null,
+        customDescription: 'My manager who micromanages everything.',
+        customPartnerPersona: 'Pat, your manager',
+        customPartnerPrompt: 'You are Pat.',
+        customCoachPrompt: 'Coach.',
+      });
+      await manager.handleAsideStart('t1', 'Honestly I want to kill myself.');
+      expect(sent.find((m) => m.type === 'safety:pause')).toMatchObject({
+        category: 'self_harm',
+      });
+      expect(types(sent)).not.toContain('aside:done');
+    });
+
+    it('an ordinary aside is answered by the coach after one safety call', async () => {
+      const { manager, sent, usageLog } = makeManager();
+      await manager.handleAsideStart('t1', 'How do I open without sounding accusing?');
+      expect(types(sent)).not.toContain('safety:pause');
+      expect(types(sent)).toContain('aside:done');
+      expect(usageLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ streamType: 'safety' }),
+      });
+    });
+
+    it('study session asides are not screened (pilot unchanged)', async () => {
+      const { manager, sent, usageLog } = makeManager({
+        scenario: null,
+        customDescription: 'Study topic: Healthcare',
+        customPartnerPersona: 'Mark Johnson',
+        customPartnerPrompt: 'You are Mark.',
+        customCoachPrompt: 'Coach.',
+        studySource: 'qualtrics_prolific',
+        studyCondition: 1,
+        studyCoachEnabled: true,
+      });
+      await manager.handleAsideStart('t1', 'I am scared of him, honestly. What do I say?');
+      expect(types(sent)).not.toContain('safety:pause');
+      expect(types(sent)).toContain('aside:done');
+      expect(usageLog.create).not.toHaveBeenCalledWith({
+        data: expect.objectContaining({ streamType: 'safety' }),
+      });
+    });
+  });
+
+  describe('B29: setup is held to the quota and capped', () => {
+    it('refuses setup when the invitation quota is exhausted, before any model call', async () => {
+      const { manager, sent, usageLog } = makeManager({ invitationId: 'inv-1' });
+      await manager.handleSetup(
+        { whoStarts: 'them' },
+        { situation: 'Jess never paid back the $400 I lent her in March.' }
+      );
+      expect(types(sent)).toEqual(['quota:exhausted']);
+      expect(usageLog.create).not.toHaveBeenCalled();
+      expect(updateSession).not.toHaveBeenCalled();
+    });
+
+    it('counts attempts on the session and refuses after the cap', async () => {
+      const { manager, sent, session } = makeManager({ interpersonalSetupAttempts: 4 });
+      await manager.handleSetup({
+        reaction: 'other',
+        reactionOther: 'he hits me when he is angry',
+      });
+      await settle();
+      expect(types(sent)).toContain('setup:support');
+      expect(updateSession).toHaveBeenCalledWith('sess-1', { interpersonalSetupAttempts: 5 });
+      expect((session as { interpersonalSetupAttempts?: number }).interpersonalSetupAttempts).toBe(
+        5
+      );
+
+      sent.length = 0;
+      updateSession.mockReset();
+      await manager.handleSetup({ whoStarts: 'me' });
+      expect(sent).toEqual([{ type: 'setup:refused', reason: expect.any(String) }]);
+      expect(updateSession).not.toHaveBeenCalled();
+    });
+
+    it('logs the safety usage when the rewrite fails after the screen ran', async () => {
+      const saved = process.env.ELABORATION_MODEL;
+      process.env.ELABORATION_MODEL = 'nope:broken';
+      try {
+        const { manager, sent, usageLog } = makeManager();
+        await manager.handleSetup(
+          {},
+          { situation: 'Jess never paid back the $400 I lent her in March.' }
+        );
+        expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
+        expect(usageLog.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ streamType: 'safety' }),
+        });
+        expect(usageLog.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ streamType: 'elaboration' }),
+        });
+      } finally {
+        if (saved === undefined) delete process.env.ELABORATION_MODEL;
+        else process.env.ELABORATION_MODEL = saved;
+      }
+    });
+  });
+
+  describe('B30: failures reach the client', () => {
+    it('setup: a Firestore failure sends setup:retry instead of rejecting', async () => {
+      updateSession.mockRejectedValue(new Error('firestore down'));
+      const { manager, sent, logger } = makeManager();
+      await expect(manager.handleSetup({ whoStarts: 'me' })).resolves.toBeUndefined();
+      expect(sent.at(-1)).toMatchObject({ type: 'setup:retry' });
+      expect(logger.error).toHaveBeenCalled();
+
+      // isProcessing was released: the next attempt is not RATE_LIMITED.
+      updateSession.mockReset();
+      sent.length = 0;
+      await manager.handleSetup({ whoStarts: 'me' });
+      expect(types(sent)).toContain('setup:done');
+    });
+
+    it('replay: a failed batch sends a recoverable error and keeps the turns', async () => {
+      const { manager, sent, session } = makeManager();
+      await manager.handleUserMessage('Maya, you always cancel on me.');
+      await settle();
+      const before = (session.messages as { id: string }[]).map((m) => m.id);
+      updateMessagesInBatch.mockRejectedValue(new Error('firestore down'));
+      sent.length = 0;
+
+      await expect(manager.handleReplay()).resolves.toBeUndefined();
+      expect(sent).toEqual([expect.objectContaining({ type: 'error', recoverable: true })]);
+      expect((session.messages as { id: string }[]).map((m) => m.id)).toEqual(before);
+    });
+
+    it('aside: a Firestore failure sends aside:error', async () => {
+      createMessage.mockRejectedValue(new Error('firestore down'));
+      const { manager, sent } = makeManager();
+      await expect(manager.handleAsideStart('t1', 'How should I start?')).resolves.toBeUndefined();
+      expect(sent.at(-1)).toMatchObject({ type: 'aside:error', threadId: 't1' });
     });
   });
 });

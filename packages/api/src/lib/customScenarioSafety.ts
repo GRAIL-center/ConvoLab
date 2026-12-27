@@ -41,7 +41,7 @@ export async function screenAndElaborate(
   const elaborate = deps.elaborate ?? elaborateDescription;
   let verdict: Awaited<ReturnType<typeof classifyIntake>>;
   try {
-    verdict = await classify(`"${description.trim()}"`);
+    verdict = await classify(description.trim());
   } catch (error) {
     deps.logger?.warn(
       {
