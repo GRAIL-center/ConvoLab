@@ -133,6 +133,23 @@ describe('interpersonal persona partner prompt (#329)', () => {
   });
 });
 
+describe('Create Your Own partner prompt (#329)', () => {
+  it('gets the persona rules, not the political policy', async () => {
+    const prompt = await partnerSystemPrompt({
+      scenario: null,
+      customDescription: 'My sister keeps changing the wedding plans without asking me.',
+      customPartnerPrompt: 'You are Dana, the user’s sister.',
+      customCoachPrompt: 'Coach.',
+    });
+    expect(prompt.startsWith('You are Dana, the user’s sister.')).toBe(true);
+    expect(prompt).not.toContain(NO_FOLLOW_UP_QUESTIONS_LINE);
+    expect(prompt).not.toContain(PARTNER_RESPONSE_POLICY);
+    for (const text of ELECTION_AND_NEWS) expect(prompt).not.toContain(text);
+    expect(prompt).toContain('- Most replies should be under 40 words in total. Never go past 60.');
+    expect(prompt).toContain('Ask a question when this person really would');
+  });
+});
+
 describe('political partner prompts through conversation.ts are unchanged (#329)', () => {
   const political = (slug: string, base: string) => ({
     id: `scn-${slug}`,

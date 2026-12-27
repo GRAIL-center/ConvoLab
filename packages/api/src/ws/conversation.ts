@@ -51,6 +51,7 @@ import {
 import {
   interpersonalIntro,
   interpersonalPartnerName,
+  isCustomPracticeSession,
   isInterpersonalSession,
   isSafetyScreenedSession,
   isSetAside,
@@ -1263,7 +1264,11 @@ export class ConversationManager {
       if (setup) systemPrompt = `${systemPrompt}\n\n${partnerSetupBlock(setup)}`;
       systemPrompt = buildPartnerSystemPrompt(systemPrompt, new Date(), {
         scenarioSlug: scenario?.slug,
-        interpersonal: isInterpersonalSession(this.session),
+        // Create Your Own partners are mostly personal situations too, so
+        // they get the persona rules: short replies, a question when it is
+        // natural, no news talk (Hanna, 26 Dec 2026). Never a study session.
+        interpersonal:
+          isInterpersonalSession(this.session) || isCustomPracticeSession(this.session),
       });
     }
     if (role === 'coach') {
