@@ -20,6 +20,19 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-27 02:05: reply box and error handling in the conversation screen (code)
+
+- **Why.** Issue #329: fixes from a review of the persona work. Most of it touches only the general app (personas, Create Your Own), but three small changes are in conversation code that the study pages share.
+- **What changed for study participants** (PRs #331 and #332):
+  - While the partner's reply is arriving, the reply box stays focused and read-only instead of disabled. It looks the same (dimmed) and still cannot send; on a phone the keyboard no longer closes after each message.
+  - A message the server turns away before saving it (sent while the previous turn was still being saved, or too long) is taken off the screen and put back in the reply box with a short line: "Still finishing the last reply — try again in a moment." Before, it stayed on screen as if sent, got no reply and was not in the transcript.
+  - If the server fails while handling a message, the participant now sees "Something went wrong. Please try again." instead of the screen waiting with no reply.
+  - The message list scrolls only itself (not the page) and stays at the newest message as content grows.
+- **What did not change.** Partner and coach prompts for every study and pilot scenario are byte-identical; a test pins the assembled partner prompts by hash (`partnerPromptFrozen.safe.test.ts`). The new safety screening, quota checks on coach questions, the 10-a-day start limit and the persona prompt changes apply only to general-app sessions, never to sessions with a `studySource`. Safe-area padding for phone notches only affects phones.
+- **Expected effect.** Both arms equally, and only in edge cases (a very fast second message, a server error). No effect on what the partner or coach says.
+- **Live.** Revision `convolab-api-00171-2dr` (main 50038f8), 100% traffic from 2026-12-27 02:05 UTC. The revision's `GIT_SHA` label reads `50038f8a` (a typo in the deploy command); the code is 50038f8. Startup reconcile re-saved only the six general-app interpersonal scenarios (`partnerSystemPrompt`); no study scenario changed. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** Code, so every session from 02:05 UTC on, including ones already in progress.
+
 ## 2026-12-22 20:31: coach side questions no longer echo the internal "[ASIDE QUESTION]" label (code)
 
 - **Why.** Bug F25 / #321: when a participant asked the coach a private question, the coach (Gemini) sometimes began its answer with the prompt's internal label "[ASIDE QUESTION]", which was shown on screen and saved as is.
