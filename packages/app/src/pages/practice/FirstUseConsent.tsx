@@ -18,7 +18,8 @@ export function FirstUseConsent({ onAccept, onBack }: FirstUseConsentProps) {
   const checkboxId = useId();
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-7 sm:px-10 sm:py-10">
+    // Safe-area padding keeps Back clear of the iPhone status bar (#248 step 1).
+    <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-[calc(1.75rem+env(safe-area-inset-top))] sm:px-10 sm:pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:pt-[calc(2.5rem+env(safe-area-inset-top))]">
       <div className="mb-8 flex items-center justify-between gap-4">
         <button type="button" onClick={onBack} className={`text-sm ${muted} ${textLink}`}>
           Back

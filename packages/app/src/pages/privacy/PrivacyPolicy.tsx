@@ -128,7 +128,7 @@ export function PrivacyPolicy() {
 
   return (
     <div className="min-h-screen bg-[#f7faf9] text-[#1a1916] antialiased [font-family:Inter,ui-sans-serif,system-ui,sans-serif] dark:bg-[#11110f] dark:text-[#f2efe7]">
-      <header className="border-b border-black/[0.08] dark:border-white/[0.08]">
+      <header className="border-b border-black/[0.08] pt-[env(safe-area-inset-top)] dark:border-white/[0.08]">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-6 px-6 py-4 sm:px-10">
           <Link to="/" className={`inline-flex items-center gap-2.5 ${textLink}`}>
             <img src="/convolab-logo.svg" alt="" className="h-6 w-6" />

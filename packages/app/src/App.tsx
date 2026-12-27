@@ -148,7 +148,7 @@ export function App() {
                   <header
                     className="bg-white/95 dark:bg-[rgba(30,30,30,0.95)] backdrop-blur-sm
                                      border-b border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.08)]
-                                     sticky top-0 z-10"
+                                     sticky top-0 z-10 pt-[env(safe-area-inset-top)]"
                   >
                     {/*
                       ── HEADER HEIGHT ──────────────────────────────

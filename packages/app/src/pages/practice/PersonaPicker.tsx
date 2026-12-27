@@ -152,7 +152,8 @@ export function PersonaPicker({
         aria-hidden="true"
       />
 
-      <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-6 sm:px-10">
+      {/* pt: Back clear of the iPhone status bar (#248 step 1); 0 on desktop. */}
+      <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-10">
         <button
           type="button"
           onClick={onBack}
@@ -179,7 +180,7 @@ export function PersonaPicker({
         <ThemeToggle />
       </header>
 
-      <main className="relative mx-auto w-full max-w-6xl flex-1 px-6 pb-40 pt-8 sm:px-10 sm:pt-12">
+      <main className="relative mx-auto w-full max-w-6xl flex-1 px-6 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-8 sm:px-10 sm:pt-12">
         <Reveal className="text-center">
           <p className={`text-[11px] font-medium uppercase tracking-[0.22em] ${accent}`}>
             Step one
@@ -250,7 +251,7 @@ export function PersonaPicker({
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-black/[0.08] bg-[#f7faf9]/90 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#11110f]/90">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-6 py-4 sm:flex-row sm:justify-between sm:px-10">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:justify-between sm:px-10">
           <p className={`text-sm ${muted}`} aria-live="polite">
             {selectedScenario ? (
               <>
