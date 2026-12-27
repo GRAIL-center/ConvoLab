@@ -177,16 +177,69 @@ export function partnerResponsePolicy(scenarioSlug?: string | null): string {
 }
 
 /**
+ * The runtime policy for the interpersonal personas (#319, #329), in place of
+ * the fact context and PARTNER_RESPONSE_POLICY.
+ *
+ * PARTNER_RESPONSE_POLICY was written for political partners: it ends "Do not
+ * ask follow-up questions", its HOW YOU TALK lines are about the news, and the
+ * fact context with it is about presidents, search and elections. Appended
+ * last after INTERPERSONAL_PARTNER_RULES, it contradicted them: those tell the
+ * partner to answer with their side, a worry or a question and let the user
+ * draw them out. This keeps what applies to any partner (reply length and a
+ * spoken register, plus the date) and leaves the rest to the persona rules.
+ * The length lines are PARTNER_RESPONSE_POLICY's, minus the 4-sentence
+ * allowance, which the persona rules' "1 to 3 short sentences" does not have.
+ */
+export function interpersonalRuntimePolicy(now: Date = new Date()): string {
+  const today = new Date(`${easternIsoDate(now)}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `Today is ${today}.
+
+RESPONSE LENGTH:
+- Vary how long your replies are. Replies that are all the same size read as scripted.
+- Most replies should be 1-3 sentences. A single line is often the strongest answer.
+- Keep sentences short, usually under 15 words. Talk the way people talk, not the way essays read.
+- Most replies should be under 40 words in total. Never go past 60.
+- Do not say everything at once. Leave something for the user to draw out.
+- Where any earlier length guidance disagrees with this, follow this.
+
+HOW YOU TALK:
+- Talk the way this person would out loud or by text: casual words, contractions and fragments are fine.
+- Ask a question when this person really would, such as a worry or "what do you mean?", but not as a habit at the end of every reply.`;
+}
+
+/** Which runtime policy a partner prompt gets. */
+export interface PartnerPromptOptions {
+  /** Only matters for the public-app scenarios in CHALLENGE_QUESTION_SCENARIO_SLUGS. */
+  scenarioSlug?: string | null;
+  /**
+   * An interpersonal persona session (isInterpersonalSession): gets
+   * interpersonalRuntimePolicy instead of the fact context and
+   * PARTNER_RESPONSE_POLICY. Never true for a study session.
+   */
+  interpersonal?: boolean;
+}
+
+/**
  * The final partner system prompt: whatever the session carries (a scenario's
  * partnerSystemPrompt, or a study session's customPartnerPrompt from
  * buildStudyPrompt) with the fact context and the response-length policy last.
- * `scenarioSlug` only matters for the public-app scenarios listed in
- * CHALLENGE_QUESTION_SCENARIO_SLUGS.
+ * An interpersonal session gets interpersonalRuntimePolicy instead (#329);
+ * every other prompt is byte-identical to before that change
+ * (partnerPromptFrozen.safe.test.ts).
  */
 export function buildPartnerSystemPrompt(
   basePrompt: string,
   now: Date = new Date(),
-  scenarioSlug?: string | null
+  options: PartnerPromptOptions = {}
 ): string {
-  return `${basePrompt}\n\n${buildFactContext(now)}\n${partnerResponsePolicy(scenarioSlug)}`;
+  if (options.interpersonal) {
+    return `${basePrompt}\n\n${interpersonalRuntimePolicy(now)}`;
+  }
+  return `${basePrompt}\n\n${buildFactContext(now)}\n${partnerResponsePolicy(options.scenarioSlug)}`;
 }
