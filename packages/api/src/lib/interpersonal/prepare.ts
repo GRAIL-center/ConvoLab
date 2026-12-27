@@ -33,9 +33,28 @@ export type RewriteResult =
   /** The safety screen matched: no role-play, show the support screen. */
   | { status: 'support'; category: SafetyCategory; usage: TokenUsage }
   /** The rewriting model declined; the user can revise or answer No. */
-  | { status: 'refused'; refusalReason: string }
+  | {
+      status: 'refused';
+      refusalReason: string;
+      usage: { safety: TokenUsage; rewrite: TokenUsage };
+    }
   /** The safety screen could not run. Fails closed: ask the user to try again. */
   | { status: 'retry' };
+
+/**
+ * The rewrite failed after the safety screen ran (stream error, timeout,
+ * unusable output). Carries the tokens already spent so the caller can count
+ * them against the quota (B29, #329).
+ */
+export class RewriteFailedError extends Error {
+  constructor(
+    readonly usage: { safety: TokenUsage; rewrite: TokenUsage },
+    cause: unknown
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'RewriteFailedError';
+  }
+}
 
 export interface RewriteDeps {
   safetyModel?: string;
@@ -86,35 +105,41 @@ export async function rewritePersonaFromSituation(
   const timeout = setTimeout(() => controller.abort(), REWRITE_TIMEOUT_MS);
   let text = '';
   let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  let result: RewriteJson;
   try {
-    for await (const chunk of streamCompletion(deps.rewriteModel ?? rewriteModel(), {
-      systemPrompt: SITUATION_REWRITE_PROMPT,
-      messages: [
-        {
-          role: 'user',
-          content: `The persona the user picked: ${persona.partnerPersona}. Its ready-made situation (replace it with the user's): ${persona.description}\n\nINTAKE\n\n${brief}`,
-        },
-      ],
-      maxTokens: 2048,
-      signal: controller.signal,
-    })) {
-      if (chunk.type === 'delta' && chunk.content) text += chunk.content;
-      else if (chunk.type === 'done' && chunk.usage) usage = chunk.usage;
-      else if (chunk.type === 'error' && chunk.error) throw new Error(chunk.error.message);
+    try {
+      for await (const chunk of streamCompletion(deps.rewriteModel ?? rewriteModel(), {
+        systemPrompt: SITUATION_REWRITE_PROMPT,
+        messages: [
+          {
+            role: 'user',
+            content: `The persona the user picked: ${persona.partnerPersona}. Its ready-made situation (replace it with the user's): ${persona.description}\n\nINTAKE\n\n${brief}`,
+          },
+        ],
+        maxTokens: 2048,
+        signal: controller.signal,
+      })) {
+        if (chunk.type === 'delta' && chunk.content) text += chunk.content;
+        else if (chunk.type === 'done' && chunk.usage) usage = chunk.usage;
+        else if (chunk.type === 'error' && chunk.error) throw new Error(chunk.error.message);
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-  } finally {
-    clearTimeout(timeout);
+    result = parseRewrite(text);
+    if (result.approved && (!result.partnerPrompt || !result.coachPrompt)) {
+      throw new Error('Rewrite returned incomplete data');
+    }
+  } catch (error) {
+    throw new RewriteFailedError({ safety: screen.usage, rewrite: usage }, error);
   }
 
-  const result = parseRewrite(text);
-  if (!result.approved) {
+  if (!result.approved || !result.partnerPrompt || !result.coachPrompt) {
     return {
       status: 'refused',
       refusalReason: result.refusalReason ?? 'We could not set this one up.',
+      usage: { safety: screen.usage, rewrite: usage },
     };
-  }
-  if (!result.partnerPrompt || !result.coachPrompt) {
-    throw new Error('Rewrite returned incomplete data');
   }
   return {
     status: 'ready',

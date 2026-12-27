@@ -44,7 +44,6 @@ export async function registerWebSocketHandler(fastify: FastifyInstance): Promis
         (session as any).messages = await getMessagesForSession(sessionIdStr);
       }
 
-
       // Auth check: must have valid session cookie and session must belong to that user
       if (!userId || session.userId !== userId) {
         send(socket, {
@@ -115,72 +114,96 @@ export async function registerWebSocketHandler(fastify: FastifyInstance): Promis
           return;
         }
 
-        switch (message.type) {
-          case 'message':
-            if (typeof message.content === 'string' && message.content.trim()) {
-              const content = message.content.trim();
-              const MAX_MESSAGE_LENGTH = 10000;
-              if (content.length > MAX_MESSAGE_LENGTH) {
-                send(socket, {
-                  type: 'error',
-                  code: 'RATE_LIMITED',
-                  message: `Message too long (max ${MAX_MESSAGE_LENGTH} characters)`,
-                  recoverable: true,
-                });
-                return;
+        // B30 (#329): a failure in any handler (a Firestore write, say) is
+        // logged and reported to the client as recoverable, never left as an
+        // unhandled rejection with the client waiting for a reply.
+        try {
+          switch (message.type) {
+            case 'message':
+              if (typeof message.content === 'string' && message.content.trim()) {
+                const content = message.content.trim();
+                const MAX_MESSAGE_LENGTH = 10000;
+                if (content.length > MAX_MESSAGE_LENGTH) {
+                  send(socket, {
+                    type: 'error',
+                    code: 'RATE_LIMITED',
+                    message: `Message too long (max ${MAX_MESSAGE_LENGTH} characters)`,
+                    recoverable: true,
+                  });
+                  return;
+                }
+                await manager.handleUserMessage(content);
               }
-              await manager.handleUserMessage(content);
-            }
-            break;
+              break;
 
-          case 'ping':
-            // Just reset idle timer, already done above
-            break;
+            case 'ping':
+              // Just reset idle timer, already done above
+              break;
 
-          case 'resume':
-            await manager.handleResume(message.afterMessageId);
-            break;
+            case 'resume':
+              await manager.handleResume(message.afterMessageId);
+              break;
 
-          case 'aside:start':
-            if (typeof message.content === 'string' && message.content.trim() && message.threadId) {
-              const content = message.content.trim();
-              const MAX_ASIDE_LENGTH = 2000;
-              if (content.length > MAX_ASIDE_LENGTH) {
-                send(socket, {
-                  type: 'aside:error',
-                  threadId: message.threadId,
-                  error: `Question too long (max ${MAX_ASIDE_LENGTH} characters)`,
-                });
-                return;
+            case 'aside:start':
+              if (
+                typeof message.content === 'string' &&
+                message.content.trim() &&
+                message.threadId
+              ) {
+                const content = message.content.trim();
+                const MAX_ASIDE_LENGTH = 2000;
+                if (content.length > MAX_ASIDE_LENGTH) {
+                  send(socket, {
+                    type: 'aside:error',
+                    threadId: message.threadId,
+                    error: `Question too long (max ${MAX_ASIDE_LENGTH} characters)`,
+                  });
+                  return;
+                }
+                await manager.handleAsideStart(message.threadId, content);
               }
-              await manager.handleAsideStart(message.threadId, content);
-            }
-            break;
+              break;
 
-          case 'aside:cancel':
-            if (message.threadId) {
-              manager.handleAsideCancel(message.threadId);
-            }
-            break;
+            case 'aside:cancel':
+              if (message.threadId) {
+                manager.handleAsideCancel(message.threadId);
+              }
+              break;
 
-          case 'replay':
-            await manager.handleReplay();
-            break;
+            case 'replay':
+              await manager.handleReplay();
+              break;
 
-          case 'setup':
-            await manager.handleSetup(message.answers, {
-              situation: message.situation,
-              partnerName: message.partnerName,
-            });
-            break;
+            case 'setup':
+              await manager.handleSetup(message.answers, {
+                situation: message.situation,
+                partnerName: message.partnerName,
+              });
+              break;
 
-          default:
-            send(socket, {
-              type: 'error',
-              code: 'INTERNAL_ERROR',
-              message: 'Unknown message type',
-              recoverable: true,
-            });
+            default:
+              send(socket, {
+                type: 'error',
+                code: 'INTERNAL_ERROR',
+                message: 'Unknown message type',
+                recoverable: true,
+              });
+          }
+        } catch (error) {
+          fastify.log.error(
+            {
+              sessionId,
+              type: message.type,
+              errorMsg: error instanceof Error ? error.message : String(error),
+            },
+            'WebSocket message handler failed'
+          );
+          send(socket, {
+            type: 'error',
+            code: 'INTERNAL_ERROR',
+            message: 'Something went wrong. Please try again.',
+            recoverable: true,
+          });
         }
       });
 

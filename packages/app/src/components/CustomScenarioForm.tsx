@@ -33,6 +33,8 @@ export interface ElaboratedScenario {
   persona: string;
   partnerPrompt: string;
   coachPrompt: string;
+  /** Server signature over this result; startNew trusts the prompts only with it (B28). */
+  signature?: string;
 }
 
 interface CustomScenarioFormProps {
@@ -88,6 +90,7 @@ export function useElaboration() {
           persona: data.persona,
           partnerPrompt: data.partnerPrompt,
           coachPrompt: data.coachPrompt,
+          signature: 'signature' in data ? data.signature : undefined,
         });
       } else {
         setRefusalReason(data.refusalReason);

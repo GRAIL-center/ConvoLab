@@ -4,10 +4,10 @@ import { Role } from '@workspace/database';
 import { z } from 'zod';
 import { createSession, listSessions } from '../../data/index.js';
 import { issueAuthToken } from '../../lib/authToken.js';
-import { SafetyCheckUnavailableError, screenAndElaborate } from '../../lib/customScenarioSafety.js';
 import { getInvitationQuotaStatus, parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
+import { trustedCustomPrompts } from '../../lib/trustedCustomPrompts.js';
 import { publicProcedure, router, staffProcedure } from '../procedures.js';
 
 // Base64url token format (32 bytes = 43 chars, no padding)
@@ -114,7 +114,8 @@ export const invitationRouter = router({
       z.object({
         token: tokenSchema,
         customDescription: z.string().min(10).max(2000).optional(),
-        // Pre-elaborated prompts from preview flow (skip re-elaboration if provided)
+        // Pre-elaborated prompts from the preview flow. Kept only with a valid
+        // `signature` from scenario.elaborate; otherwise re-screened (B47).
         elaborated: z
           .object({
             name: z.string(),
@@ -123,6 +124,7 @@ export const invitationRouter = router({
             coachPrompt: z.string(),
           })
           .optional(),
+        signature: z.string().max(200).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -139,8 +141,12 @@ export const invitationRouter = router({
       // If already claimed by current user, return success (idempotent)
       const alreadyClaimed = !!invitation.claimedAt && invitation.linkedUserId === ctx.userId;
 
+      // Only a Create Your Own invitation takes a description; on a scenario
+      // invitation it is ignored (the scenario's prompts would win anyway).
+      const isCustomInvitation = invitation.allowCustomScenario && !invitation.scenarioId;
+
       // Validate custom description requirement
-      if (invitation.allowCustomScenario && !invitation.scenarioId && !alreadyClaimed) {
+      if (isCustomInvitation && !alreadyClaimed) {
         if (!input.customDescription) {
           throw new TRPCError({
             code: 'BAD_REQUEST',
@@ -149,7 +155,7 @@ export const invitationRouter = router({
         }
       }
 
-      // Get elaboration result - either pre-provided or generate new
+      // Get elaboration result: signed preview prompts, or written here
       let elaborationResult: {
         name: string;
         persona: string;
@@ -157,36 +163,16 @@ export const invitationRouter = router({
         coachPrompt: string;
       } | null = null;
 
-      if (!alreadyClaimed && input.customDescription) {
-        if (input.elaborated) {
-          // Use pre-elaborated prompts from preview flow
-          elaborationResult = input.elaborated;
-        } else {
-          // Elaborate now (legacy flow without preview), after the same
-          // safety screen as the preview flow (fails closed).
-          const result = await screenAndElaborate(input.customDescription, {
-            logger: ctx.req?.log,
-          }).catch((error: unknown) => {
-            if (error instanceof SafetyCheckUnavailableError) {
-              throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: error.message });
-            }
-            throw error;
-          });
-
-          if (!result.success) {
-            throw new TRPCError({
-              code: 'BAD_REQUEST',
-              message: result.refusalReason,
-            });
-          }
-
-          elaborationResult = {
-            name: result.name,
-            persona: result.persona,
-            partnerPrompt: result.partnerPrompt,
-            coachPrompt: result.coachPrompt,
-          };
-        }
+      if (!alreadyClaimed && isCustomInvitation && input.customDescription) {
+        // Client-sent prompts are kept only with scenario.elaborate's
+        // signature; otherwise the server screens the description and writes
+        // the partner itself (B47, same rule as session.startNew).
+        elaborationResult = await trustedCustomPrompts(
+          input.customDescription,
+          input.elaborated,
+          input.signature,
+          { logger: ctx.req?.log }
+        );
       }
 
       // A cookie or token can outlive its user (account deletion, #242, on

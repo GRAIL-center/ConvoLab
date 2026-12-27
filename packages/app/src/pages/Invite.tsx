@@ -108,7 +108,14 @@ export function Invite() {
       claimMutation.mutate({
         token,
         customDescription: customDescription.trim(),
-        elaborated: elaborationPreview,
+        elaborated: {
+          name: elaborationPreview.name,
+          persona: elaborationPreview.persona,
+          partnerPrompt: elaborationPreview.partnerPrompt,
+          coachPrompt: elaborationPreview.coachPrompt,
+        },
+        // Lets the server keep the previewed prompts instead of rewriting them (B47).
+        signature: elaborationPreview.signature,
       });
     } else {
       // Predefined scenario
