@@ -62,8 +62,9 @@ export function PracticeNav({ isSignedIn, showPreviewBadge }: PracticeNavProps) 
   );
 
   return (
+    // pt: clear of the iPhone status bar (#248 step 1); 0 on desktop.
     <header
-      className={`sticky top-0 z-30 transition-[background-color,border-color,backdrop-filter] duration-300 ${
+      className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-[background-color,border-color,backdrop-filter] duration-300 ${
         scrolled || menuOpen
           ? 'border-b border-black/[0.08] bg-[#f7faf9]/85 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#11110f]/85'
           : 'border-b border-transparent bg-transparent'

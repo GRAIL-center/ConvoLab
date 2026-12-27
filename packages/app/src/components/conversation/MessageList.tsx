@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react';
 import type { LappScore, Message } from '../../hooks/useConversationSocket';
 import { MessageBubble } from './MessageBubble';
 
 interface MessageListProps {
   messages: Message[];
-  isStreaming: boolean;
+  /** Unused since B36 (scrolling moved to the page); kept so callers need not change. */
+  isStreaming?: boolean;
   partnerName?: string;
   lappScores?: Map<string, LappScore>;
   showTone?: boolean;
@@ -12,20 +12,12 @@ interface MessageListProps {
 
 export function MessageList({
   messages,
-  isStreaming,
   partnerName,
   lappScores,
   showTone = true,
 }: MessageListProps) {
-  const bottomRef = useRef<HTMLDivElement>(null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on messages change
-  useEffect(() => {
-    if (bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
-    }
-  }, [messages, isStreaming]);
-
+  // No scrolling here: the conversation page scrolls its message pane, and
+  // only that pane (B36). scrollIntoView from here also moved the page.
   if (messages.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center">
@@ -56,7 +48,6 @@ export function MessageList({
           />
         );
       })}
-      <div ref={bottomRef} />
     </div>
   );
 }

@@ -103,7 +103,8 @@ export function FeedbackButton({ variant = 'floating' }: FeedbackButtonProps) {
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Send feedback"
-          className="fixed bottom-5 right-5 z-30 flex items-center gap-2
+          // Clear of the iPhone home bar (#248 step 1); the insets are 0 on desktop.
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-[calc(1.25rem+env(safe-area-inset-right))] z-30 flex items-center gap-2
                      rounded-full px-4 py-2.5 text-sm font-medium shadow-lg
                      bg-[rgba(134,199,194,0.95)] dark:bg-[rgba(134,199,194,0.85)]
                      text-[rgba(35,75,70,1)] dark:text-[rgba(20,40,38,1)]

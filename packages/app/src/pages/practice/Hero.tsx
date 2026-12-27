@@ -25,7 +25,8 @@ export function Hero({ onChoosePartner }: { onChoosePartner: () => void }) {
   return (
     <section
       ref={ref}
-      className="relative -mt-[73px] overflow-hidden px-6 pb-24 pt-[calc(73px+4rem)] sm:px-10 lg:min-h-screen lg:pb-28 lg:pt-[calc(73px+5rem)]"
+      // The nav is 73px plus the status-bar inset in the iPhone app (0 on the web).
+      className="relative -mt-[calc(73px+env(safe-area-inset-top))] overflow-hidden px-6 pb-24 pt-[calc(73px+env(safe-area-inset-top)+4rem)] sm:px-10 lg:min-h-screen lg:pb-28 lg:pt-[calc(73px+env(safe-area-inset-top)+5rem)]"
     >
       <DialogueGraphic className="pointer-events-none absolute inset-0 h-full w-full text-[#1a1916] dark:text-[#f2efe7]" />
       <div
