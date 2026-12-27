@@ -33,6 +33,7 @@ vi.mock('../lib/telemetry.js', () => ({
   track: vi.fn(),
 }));
 
+import { INTERPERSONAL_SCENARIOS } from '@workspace/database';
 import { ConversationManager } from './conversation.js';
 
 type Sent = { type: string; [k: string]: unknown };
@@ -107,6 +108,23 @@ afterEach(() => {
 });
 
 describe('interpersonal conversation turns', () => {
+  it.each([
+    ['interpersonal-friend-loan', 'What can you repay this week?'],
+    ['interpersonal-group-project', 'What can you send for the presentation tonight?'],
+  ])('runs partner and opener coach for %s', async (slug, opener) => {
+    const scenario = INTERPERSONAL_SCENARIOS.find((item) => item.slug === slug);
+    expect(scenario).toBeDefined();
+    const { manager, sent } = makeManager({ scenario: { id: slug, ...scenario } });
+    await manager.handleUserMessage(opener);
+    await vi.waitFor(() => {
+      expect(types(sent)).toContain('partner:done');
+      expect(types(sent)).toContain('coach:done');
+      expect(types(sent)).toContain('exchange:complete');
+    });
+    expect(types(sent)).not.toContain('safety:pause');
+    expect(createLappScore).not.toHaveBeenCalled();
+  });
+
   it('pauses on a flagged turn: no partner reply, support signal, turn marked', async () => {
     const { manager, sent, usageLog } = makeManager();
     await manager.handleUserMessage('I am scared of him. He hit me last night.');

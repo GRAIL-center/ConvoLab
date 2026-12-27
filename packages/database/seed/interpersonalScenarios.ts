@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 /**
  * Interpersonal (non-political) practice personas, #319.
  *
- * Six fixed personas, chosen with Tomer (director of pedagogy) on 18 Dec 2026
- * in place of a "build your own" persona. Each has a partner prompt and a coach
+ * Fixed practice personas, starting with the six chosen with Tomer (director
+ * of pedagogy) on 18 Dec 2026. Each has a partner prompt and a coach
  * prompt in `seed/prompts/interpersonal/<id>.{partner,coach}.txt`, so a revision
  * is a plain text diff. The rules every persona shares are appended here, in
  * code, so no single prompt file can drop them:
@@ -37,6 +37,8 @@ export const INTERPERSONAL_IDS = [
   'boss-workload',
   'parent-comments',
   'roommate-chores',
+  'friend-loan',
+  'group-project',
 ] as const;
 
 export type InterpersonalId = (typeof INTERPERSONAL_IDS)[number];
@@ -110,7 +112,7 @@ interface PersonaCard {
   partnerPersona: string;
 }
 
-// The six starters Hanna confirmed on 18 Dec 2026, in her order.
+// The original starters in Hanna's order (18 Dec 2026), then follow-up presets.
 const PERSONA_CARDS: PersonaCard[] = [
   {
     id: 'friend-cancels',
@@ -147,6 +149,18 @@ const PERSONA_CARDS: PersonaCard[] = [
     name: 'A roommate and chores',
     description: 'Get a roommate to share the dishes and the trash.',
     partnerPersona: 'Sam, your roommate',
+  },
+  {
+    id: 'friend-loan',
+    name: 'A friend who has not repaid a loan',
+    description: 'Ask a friend to repay a loan after they missed the agreed date.',
+    partnerPersona: 'Jamie, your friend',
+  },
+  {
+    id: 'group-project',
+    name: 'A teammate who missed a draft deadline',
+    description: 'Agree on a realistic handoff before your group presentation.',
+    partnerPersona: 'Taylor, your group-project teammate',
   },
 ];
 

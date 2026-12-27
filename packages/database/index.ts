@@ -781,6 +781,7 @@ export {
   buildInterpersonalPartnerPrompt,
   INTERPERSONAL_COACH_FRAMEWORK,
   INTERPERSONAL_PARTNER_RULES,
+  INTERPERSONAL_SCENARIOS,
 } from './seed/interpersonalScenarios.js';
 export {
   computeContentHash,
