@@ -7,6 +7,7 @@ import {
   ELABORATION_STEPS,
   useElaboration,
 } from '../components/CustomScenarioForm';
+import { SupportScreen } from '../components/interpersonal/SupportScreen';
 import { SignOutConfirmDialog } from '../components/SignOutConfirmDialog';
 import { apiUrl } from '../lib/apiUrl';
 import { clearAuthToken, nativeAuthHeaders, setAuthToken } from '../lib/authToken';
@@ -24,6 +25,7 @@ export function Invite() {
     setDescription: setCustomDescription,
     elaborated: elaborationPreview,
     refusalReason,
+    safetyCategory,
     elaborationStep,
     canElaborate,
     isPending: isElaborating,
@@ -105,7 +107,14 @@ export function Invite() {
       claimMutation.mutate({
         token,
         customDescription: customDescription.trim(),
-        elaborated: elaborationPreview,
+        elaborated: {
+          name: elaborationPreview.name,
+          persona: elaborationPreview.persona,
+          partnerPrompt: elaborationPreview.partnerPrompt,
+          coachPrompt: elaborationPreview.coachPrompt,
+        },
+        // Lets the server keep the previewed prompts instead of rewriting them (B47).
+        signature: elaborationPreview.signature,
       });
     } else {
       // Predefined scenario
@@ -182,10 +191,16 @@ export function Invite() {
           ) : refusalReason ? (
             // Show refusal with option to revise
             <>
-              <h1 className="text-2xl font-bold text-gray-900">Let's Try Something Else</h1>
-              <div className="mt-4 rounded-md bg-amber-50 border border-amber-200 p-4">
-                <p className="text-sm text-amber-800">{refusalReason}</p>
-              </div>
+              {safetyCategory ? (
+                <SupportScreen category={safetyCategory} />
+              ) : (
+                <>
+                  <h1 className="text-2xl font-bold text-gray-900">Let's Try Something Else</h1>
+                  <div className="mt-4 rounded-md bg-amber-50 border border-amber-200 p-4">
+                    <p className="text-sm text-amber-800">{refusalReason}</p>
+                  </div>
+                </>
+              )}
               <div className="mt-4">
                 <label htmlFor="description" className="block text-sm font-medium text-gray-700">
                   Revise your description:

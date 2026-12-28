@@ -10,15 +10,22 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CoachPanel } from '../components/conversation/CoachPanel';
+import { focusOpenedDialog } from '../components/conversation/dialogFocus';
+import { keepFocusOnPress } from '../components/conversation/keepFocusOnPress';
 import { LappMetricsPanel } from '../components/conversation/LappMetricsPanel';
 import { MessageList } from '../components/conversation/MessageList';
+import { mainThreadScrollKey, scrollPaneToEnd } from '../components/conversation/messagePaneScroll';
 import { MobileMessageInput } from '../components/conversation/MobileMessageInput';
 import { MobileSheet } from '../components/conversation/MobileSheet';
 import { ConversationTour } from '../components/conversation/tour/ConversationTour';
 import { FeedbackButton } from '../components/FeedbackButton';
+import { PersonaSetup } from '../components/interpersonal/PersonaSetup';
+import { type SafetyCategory, SupportScreen } from '../components/interpersonal/SupportScreen';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { getShortName } from './partnerShortName';
+import { placeholderCopy } from './practice/placeholderCopy';
 
 // Inline SVG Icons
 const ArrowLeftIcon = () => (
@@ -102,23 +109,14 @@ function FullScreenMessage({
 // the isStudySession guard where they render). They have to OPEN a
 // conversation, so each is a question a person could ask in the first ten
 // seconds, about any topic. Hanna, 2 Oct 2026.
+// One source for Hanna's contact address: the same one the About section shows.
+const STUDY_CONTACT_EMAIL = placeholderCopy.contactEmail;
+
 const OPENING_PROMPTS = [
   'What are your thoughts on the current administration?',
   'What political issue worries you most these days?',
   'Has anything in the news lately really gotten under your skin?',
 ];
-
-// "Angry Uncle at Thanksgiving" → "Angry Uncle"
-function getShortName(
-  scenario: { name?: string; partnerPersona?: string } | null | undefined
-): string {
-  if (!scenario) return 'Partner';
-  if (scenario.name) {
-    const beforeAt = scenario.name.split(/\s+at\s+/i)[0].trim();
-    if (beforeAt) return beforeAt;
-  }
-  return scenario.partnerPersona?.split(' ').slice(0, 3).join(' ') ?? 'Partner';
-}
 
 export function Conversation() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -158,8 +156,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // coach tab's copy needs its own ref. Sharing one would point the quick-prompt
   // focus at whichever textarea mounted last, which is the invisible one.
   const mobileCoachInputRef = useRef<HTMLTextAreaElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  // The message pane is the only thing that scrolls to the newest message:
+  // scrollIntoView also panned the iPhone web view and hid the reply box (B36).
+  const messagePaneRef = useRef<HTMLDivElement>(null);
+  const safetyDialogRef = useRef<HTMLDivElement>(null);
   const [partnerDraft, setPartnerDraft] = useState('');
+  const [mobilePrefill, setMobilePrefill] = useState<{ text: string; key: number }>();
   const [coachDraft, setCoachDraft] = useState('');
   const [hasActivatedRails, setHasActivatedRails] = useState(false);
   const [tourKeepsRails, setTourKeepsRails] = useState(false);
@@ -184,6 +186,15 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     quota,
     error,
     lappScores,
+    safetyPause,
+    dismissSafetyPause,
+    replayLastMoment,
+    replayedAttempt,
+    replayPending,
+    bouncedMessage,
+    sendSetup,
+    isSettingUp,
+    setupNotice,
     asideMessages,
     isAsideStreaming,
     startAside,
@@ -202,12 +213,6 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     },
   });
 
-  // Auto-scroll main messages
-  // biome-ignore lint/correctness/useExhaustiveDependencies: messages triggers scroll, not consumed in body
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
   // The keyboard opening shrinks the message pane from the bottom, which would
   // hide the latest reply behind it. Keep the end of the thread in view while
   // typing.
@@ -216,7 +221,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     if (!vv) return;
     const keepEndInView = () => {
       if (document.activeElement instanceof HTMLTextAreaElement) {
-        messagesEndRef.current?.scrollIntoView({ block: 'end' });
+        scrollPaneToEnd(messagePaneRef.current);
       }
     };
     vv.addEventListener('resize', keepEndInView);
@@ -304,12 +309,24 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // participant's own first message, so a lone opener does not make the page
   // behave as though the conversation is under way.
   const hasParticipantMessage = mainMessages.some((m) => m.role === 'user');
+  // Replay a moment (interpersonal personas, #319): once the partner has
+  // answered, the user can set that exchange aside and try it again.
+  const lastMain = mainMessages.at(-1);
+  const canReplay =
+    scenario?.interpersonal === true &&
+    hasParticipantMessage &&
+    !isStreaming &&
+    !replayPending &&
+    status === 'connected' &&
+    lastMain?.role === 'partner' &&
+    !lastMain.isStreaming &&
+    !!lastMain.content;
   const railsVisible = hasActivatedRails || hasParticipantMessage || tourKeepsRails;
   // The composer floats in the middle of an empty pane and docks to the bottom
   // once there is something to read above it. A partner opener is something to
   // read, so it docks then even though the rails are still closed.
   const composerDocked = railsVisible || mainMessages.length > 0;
-  const shortName = getShortName(scenario);
+  const shortName = scenario?.partnerName || getShortName(scenario);
   const isQuotaExhausted = quota?.exhausted === true;
   const coachEnabled = study?.coachEnabled !== false;
   // Everything the coach has said: unprompted insights plus its answers to
@@ -318,6 +335,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     coachMessages.length + asideMessages.filter((m) => m.role === 'coach').length;
   const unreadCoachCount = Math.max(0, coachItemCount - seenCoachCount);
   const isStudySession = study?.source === 'qualtrics_prolific';
+  const starterPrompts = scenario?.openingPrompts?.length
+    ? scenario.openingPrompts
+    : OPENING_PROMPTS;
   const participantTurnCount = mainMessages.filter((m) => m.role === 'user').length;
   const canFinishStudy = !study || participantTurnCount >= study.minParticipantTurns;
   // The soft cap used to be a countdown to the end. It now marks the point where
@@ -327,7 +347,11 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const hardStopped = !!study && elapsedSeconds >= study.hardStopSeconds;
   const showWrapSoon =
     !!study && !hardStopped && elapsedSeconds >= Math.max(0, study.hardStopSeconds - 90);
-  const showCanFinishNotice = pastSoftCap && !showWrapSoon && !hardStopped;
+  // Both are required (Hanna, 24 Nov 2026): six replies alone can take under
+  // three minutes when the replies are short, and the pilot wants at least
+  // eight minutes in the conversation.
+  const studyFinishUnlocked = canFinishStudy && pastSoftCap;
+  const showCanFinishNotice = studyFinishUnlocked && !showWrapSoon && !hardStopped;
 
   // isAsideStreaming is part of this: while the coach answers a private
   // question the server holds a single processing lock and rejects a spoken
@@ -335,7 +359,75 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // message sent in that window appeared on screen, got no reply, and was
   // missing from the transcript while still counting toward the unlock
   // (14 Oct audit, finding 3).
-  const isInputDisabled = isStreaming || isAsideStreaming || isQuotaExhausted || hardStopped;
+  // Interpersonal personas (#319): "Before you start" comes before the first turn.
+  const needsSetup = scenario?.interpersonal === true && scenario.setup?.done === false;
+  // Two kinds of "can't send" (B38). Locked: the conversation cannot take a
+  // reply at all, so the box is disabled. Busy: a reply (or a replay) is on
+  // its way, so sending waits, but the box stays enabled and read-only so a
+  // phone keeps its focus and keyboard. A replay in flight holds the server's
+  // processing lock, so it counts as busy too (B40).
+  const isInputLocked = isQuotaExhausted || hardStopped || needsSetup;
+  const isInputBusy = isStreaming || isAsideStreaming || replayPending;
+  const isInputDisabled = isInputLocked || isInputBusy;
+
+  // Scroll the pane to the newest message when the conversation with the
+  // partner changes, not on every coach delta (B36). Coming back from the
+  // coach tab counts too: the hidden pane could not scroll.
+  const mainScrollKey = mainThreadScrollKey(mainMessages);
+  // Whether the reader is at the end of the thread, so content that grows
+  // later (tone labels, web fonts, a reloaded history) keeps them there.
+  const stickToEndRef = useRef(true);
+  const prevScrollKeyRef = useRef('0');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key and the tab trigger the scroll
+  useEffect(() => {
+    stickToEndRef.current = true;
+    // The first load of a thread jumps; later turns glide.
+    const firstLoad = prevScrollKeyRef.current === '0';
+    prevScrollKeyRef.current = mainScrollKey;
+    scrollPaneToEnd(messagePaneRef.current, isStreaming || firstLoad ? 'auto' : 'smooth');
+  }, [mainScrollKey, mobileView]);
+
+  // The thread can grow after it was scrolled to the end: a tone label lands
+  // on the last message, fonts finish loading. Those changes are not new
+  // turns, so the effect above does not run; without this the newest reply
+  // ended up behind the floating reply box on wide screens. Only the pane
+  // scrolls, never the page (B36).
+  const paneHasThread = !needsSetup && mainMessages.length > 0;
+  useEffect(() => {
+    const pane = messagePaneRef.current;
+    if (!pane || !paneHasThread || typeof ResizeObserver === 'undefined') return;
+    const onScroll = () => {
+      stickToEndRef.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 120;
+    };
+    const observer = new ResizeObserver(() => {
+      if (stickToEndRef.current) scrollPaneToEnd(pane);
+    });
+    for (const child of Array.from(pane.children)) observer.observe(child);
+    pane.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      pane.removeEventListener('scroll', onScroll);
+    };
+  }, [paneHasThread]);
+
+  // A message the server refused before storing it comes back to the reply
+  // box, with a short notice (B32/B40). Anything typed since stays after it.
+  useEffect(() => {
+    if (!bouncedMessage) return;
+    setPartnerDraft((prev) =>
+      prev.trim() ? `${bouncedMessage.text}\n${prev}` : bouncedMessage.text
+    );
+    setMobilePrefill({ text: bouncedMessage.text, key: bouncedMessage.key });
+  }, [bouncedMessage]);
+
+  // The support screen (B43): close the keyboard, move focus into it, and
+  // close the progress sheet so nothing else is open behind it.
+  useEffect(() => {
+    if (!safetyPause) return;
+    setIsMetricsSheetOpen(false);
+    focusOpenedDialog(safetyDialogRef.current, document.activeElement as HTMLElement | null);
+  }, [safetyPause]);
+  const behindDialog = !!safetyPause;
 
   // While the coach tab is showing the participant is looking at the thread,
   // so new coach output arriving is already read.
@@ -431,17 +523,24 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
 
   const lappRailWidth = railsVisible ? 'xl:w-[335px]' : 'xl:w-0';
   const coachRailWidth = railsVisible && coachEnabled ? 'lg:w-[360px] xl:w-[420px]' : 'lg:w-0';
-  // Either enough turns or enough time is sufficient: a slow participant who has
-  // not reached the turn minimum by the soft cap can still choose to finish.
-  const surveyUnlocked = !isStudySession || canFinishStudy || pastSoftCap;
+  // Enough turns AND enough time. A participant who has not reached the turn
+  // minimum keeps the button locked until they do, or until the hard stop ends
+  // the conversation; "End conversation early" stays available throughout.
+  const surveyUnlocked = !isStudySession || studyFinishUnlocked;
 
   return (
+    // Side insets keep a landscape iPhone's notch off the page (#248 step 1).
     <div
-      className="flex h-dvh flex-col bg-[#f6f5f0] text-[#24221d] dark:bg-[#11110f] dark:text-[#dedbd4]"
+      className="flex h-dvh flex-col bg-[#f6f5f0] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-[#24221d] dark:bg-[#11110f] dark:text-[#dedbd4]"
       style={keyboardViewportHeight ? { height: keyboardViewportHeight } : undefined}
     >
-      {/* Slim on phones so the keyboard leaves room for the conversation. */}
-      <header className="flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4">
+      {/* Slim on phones so the keyboard leaves room for the conversation.
+          The top inset keeps Back clear of the status bar and camera, where
+          iOS swallows taps (B37, #248 step 1); it is 0 in a desktop browser. */}
+      <header
+        inert={behindDialog}
+        className="flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top))] dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4 sm:pt-[calc(1rem+env(safe-area-inset-top))]"
+      >
         <div className="flex min-w-0 items-center gap-2 sm:gap-5">
           {!isStudySession && (
             <button
@@ -512,14 +611,17 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       </header>
 
       {isStudySession && (showCanFinishNotice || showWrapSoon) && (
-        <div className="border-b border-[#ddd8cc] bg-[#fbfaf6] px-4 py-2 text-center text-sm text-[#6a655c] dark:border-[#2b2925] dark:bg-[#151513] dark:text-[#aaa59b]">
+        <div
+          inert={behindDialog}
+          className="border-b border-[#ddd8cc] bg-[#fbfaf6] px-4 py-2 text-center text-sm text-[#6a655c] dark:border-[#2b2925] dark:bg-[#151513] dark:text-[#aaa59b]"
+        >
           {showWrapSoon
             ? 'Wrapping up soon. Finish your current thought when ready.'
             : 'You can continue as long as you like, or head to the survey whenever you are ready.'}
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div inert={behindDialog} className="flex flex-1 overflow-hidden">
         <aside
           data-tour="lapp"
           className={`hidden shrink-0 overflow-hidden border-r border-[#ddd8cc] bg-[#fbfaf6] transition-[width,opacity] duration-500 ease-out dark:border-[#2b2925] dark:bg-[#151513] xl:flex ${lappRailWidth} ${
@@ -600,18 +702,28 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           )}
 
           <div
+            ref={messagePaneRef}
             className={`flex-1 overflow-y-auto px-4 py-6 md:px-8 ${
               composerDocked ? 'pb-8 md:pb-56' : 'pb-8'
             } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
           >
-            {mainMessages.length === 0 ? (
+            {needsSetup && scenario?.setup ? (
+              <PersonaSetup
+                questions={scenario.setup.questions}
+                partnerName={shortName}
+                readyMadeSituation={scenario.description}
+                busy={isSettingUp}
+                notice={setupNotice}
+                onSubmit={sendSetup}
+              />
+            ) : mainMessages.length === 0 ? (
               <div
                 className={`flex h-full items-center justify-center transition-all duration-500 ${
                   railsVisible ? '-translate-y-20 opacity-0' : 'translate-y-0 opacity-100'
                 }`}
               >
                 <div className="w-full max-w-3xl text-center md:-translate-y-12 md:pb-52">
-                  <h2 className="font-serif text-4xl text-[#2e2b25] dark:text-[#f2efe7]">
+                  <h2 className="font-serif text-3xl text-[#2e2b25] md:text-4xl dark:text-[#f2efe7]">
                     {scenario?.intro
                       ? scenario.intro.heading
                       : `${shortName} is ready when you are.`}
@@ -621,6 +733,25 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                       ? scenario.intro.body
                       : 'Open with a question. Listen before you push.'}
                   </p>
+                  {/* Phone starters; tablet and desktop show them under the composer.
+                      Interpersonal sessions (#319) get none: the generic list is partisan. */}
+                  {!isStudySession && !scenario?.interpersonal && (
+                    <div className="mt-6 flex flex-col items-center gap-2 md:hidden">
+                      {starterPrompts.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => {
+                            setMobilePrefill({ text: prompt, key: Date.now() });
+                            activateRails(prompt);
+                          }}
+                          className="rounded-2xl border border-[#d8d3c8] px-4 py-2 text-sm text-[#6c675e] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -645,19 +776,21 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     </p>
                   </div>
                 )}
-                <div ref={messagesEndRef} />
               </div>
             )}
           </div>
 
           <div
             className={`absolute left-0 right-0 hidden px-6 transition-all duration-500 ease-out md:block ${
+              needsSetup ? 'md:!hidden' : ''
+            } ${
               composerDocked
                 ? 'border-t border-[#ddd8cc] bg-[#fbfaf6]/95 py-4 dark:border-[#2b2925] dark:bg-[#151513]/95'
                 : 'pointer-events-none bg-transparent py-0'
             } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
             style={{
-              top: composerDocked ? 'calc(100% - 196px)' : '58%',
+              // Lifted clear of the iPad home bar; the inset is 0 on desktop.
+              top: composerDocked ? 'calc(100% - 196px - env(safe-area-inset-bottom, 0px))' : '58%',
               transform: composerDocked ? 'translateY(0)' : 'translateY(-50%)',
             }}
           >
@@ -676,6 +809,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 {/* No reply countdown: pilot participants found "N replies left" stressful
                     (3 Nov 2026). The locked button says the survey opens later instead. */}
                 <span>{surveyUnlocked ? 'Finish whenever you are ready' : ''}</span>
+                {canReplay && <ReplayButton onClick={replayLastMoment} partnerName={shortName} />}
                 {isStudySession && (
                   <button
                     type="button"
@@ -691,10 +825,13 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   >
                     {surveyUnlocked
                       ? 'Keep chatting or continue to final survey'
-                      : 'Final survey opens after a few more replies'}
+                      : canFinishStudy
+                        ? 'Final survey opens a little later'
+                        : 'Final survey opens after a few more replies'}
                   </button>
                 )}
               </div>
+              {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
               <div
                 data-tour="composer"
                 className="pointer-events-auto flex items-end gap-2 rounded-[22px] border border-[#d8d3c8] bg-[#f6f4ee] p-3 shadow-sm dark:border-[#34312c] dark:bg-[#1b1a17]"
@@ -712,11 +849,14 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                         : `Reply to ${shortName}...`
                   }
                   rows={1}
-                  disabled={isInputDisabled}
-                  className="min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-base text-[#24221d] outline-none placeholder:text-[#8c877d] disabled:opacity-50 dark:text-[#efece4] dark:placeholder:text-[#77736b]"
+                  disabled={isInputLocked}
+                  readOnly={isInputBusy}
+                  aria-disabled={isInputBusy || undefined}
+                  className="min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-base text-[#24221d] outline-none placeholder:text-[#8c877d] disabled:opacity-50 aria-disabled:opacity-50 dark:text-[#efece4] dark:placeholder:text-[#77736b]"
                 />
                 <button
                   type="button"
+                  {...keepFocusOnPress}
                   onClick={handleSendPartner}
                   disabled={isInputDisabled || !partnerDraft.trim()}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#24221d] text-white transition-colors hover:bg-[#3a362f] disabled:bg-[#e0ddd4] disabled:text-[#928d84] dark:bg-[#eeeae1] dark:text-[#151513] dark:hover:bg-white dark:disabled:bg-[#2d2b27] dark:disabled:text-[#77736b]"
@@ -725,13 +865,18 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   <SendIcon />
                 </button>
               </div>
-              {!isStudySession && (
+              {bouncedMessage && (
+                <output className="mt-2 block px-2 text-sm text-[#8a5a3c] dark:text-[#d9a77f]">
+                  {bouncedMessage.notice}
+                </output>
+              )}
+              {!isStudySession && !scenario?.interpersonal && (
                 <div
                   className={`mt-4 flex flex-wrap justify-center gap-3 transition-opacity duration-300 ${
                     composerDocked ? 'hidden' : 'pointer-events-auto opacity-100'
                   }`}
                 >
-                  {OPENING_PROMPTS.map((prompt) => (
+                  {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
@@ -753,15 +898,30 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
             </div>
           </div>
 
-          <div className={mobileView === 'coach' ? 'hidden' : 'md:hidden'}>
+          {/* shrink-0: the message pane gives way, never the reply box (B44). */}
+          <div className={mobileView === 'coach' || needsSetup ? 'hidden' : 'shrink-0 md:hidden'}>
+            {(canReplay || replayedAttempt) && (
+              <div className="space-y-2 px-3 pt-2">
+                {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}
+                {canReplay && (
+                  <div className="flex justify-end">
+                    <ReplayButton onClick={replayLastMoment} partnerName={shortName} />
+                  </div>
+                )}
+              </div>
+            )}
             <MobileMessageInput
               onSendPartner={(content) => {
                 activateRails(content);
                 sendMessage(content);
               }}
               partnerName={shortName}
-              disabled={isInputDisabled}
+              disabled={isInputLocked}
+              busy={isInputBusy}
+              keyboardOpen={keyboardViewportHeight !== null}
               onInputChange={activateRails}
+              prefill={mobilePrefill}
+              notice={bouncedMessage?.notice}
             />
           </div>
         </main>
@@ -789,6 +949,24 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </aside>
         )}
       </div>
+      {/* Study sessions only, identical in both arms: the Harvard IRB
+          (IRB26-1439) asked how participants reach the research team, so the
+          contact stays on screen for the whole conversation. A slim page
+          footer, right-aligned, so it never covers the coach panel's input. */}
+      {isStudySession && (
+        <footer
+          inert={behindDialog}
+          className="hidden shrink-0 px-4 pt-0.5 pb-1.5 text-right text-[11px] text-[#9a958b] md:block dark:text-[#6c685f]"
+        >
+          Questions about the study? Email Hanna Sistek at{' '}
+          <a
+            href={`mailto:${STUDY_CONTACT_EMAIL}`}
+            className="underline underline-offset-2 hover:text-[#5f5a51] dark:hover:text-[#aaa59b]"
+          >
+            {STUDY_CONTACT_EMAIL}
+          </a>
+        </footer>
+      )}
       {scenario && (
         <ConversationTour
           ready
@@ -808,6 +986,72 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
       >
         <LappMetricsPanel lappScores={lappScores} variant={coachEnabled ? 'full' : 'explanation'} />
       </MobileSheet>
+
+      {/* Interpersonal sessions (#319): the safety layer paused the role-play. */}
+      {/* The rest of the page is inert while it is open, so focus stays in it
+          (B43). Padded clear of the status bar and home bar (B37). */}
+      {safetyPause && (
+        <div
+          ref={safetyDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] outline-none sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Support"
+        >
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-[rgba(40,40,40,0.98)] sm:p-6">
+            <SupportScreen
+              category={safetyPause as SafetyCategory}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 dark:border-[rgba(212,232,229,0.2)] dark:text-[#D0D0D0] sm:flex-1"
+                  >
+                    End practice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissSafetyPause}
+                    className="w-full rounded-lg bg-[rgba(40,110,100,1)] px-4 py-3 font-medium text-white hover:bg-[rgba(30,90,82,1)] sm:flex-1"
+                  >
+                    {needsSetup ? 'Back to setup' : 'Back to the conversation'}
+                  </button>
+                </>
+              }
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Replay a moment (#319): set aside the last exchange and try it again. */
+function ReplayButton({ onClick, partnerName }: { onClick: () => void; partnerName: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Take back your last reply and ${partnerName}'s answer, and try that moment again`}
+      className="inline-flex items-center gap-1.5 rounded-full border border-[#d8d3c8] px-3 py-1.5 text-sm font-medium text-[#5f5a51] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
+    >
+      <span aria-hidden="true">↺</span> Try that again
+    </button>
+  );
+}
+
+/**
+ * What the user wrote before replaying, kept in view until they send again.
+ * Capped and scrollable: a long first try pushed the phone's reply box off
+ * a small screen (B44).
+ */
+function ReplayedAttempt({ text }: { text: string }) {
+  return (
+    <div className="mb-3 max-h-[4.75rem] overflow-y-auto rounded-xl border border-dashed border-[#d8d3c8] bg-[#fbfaf6] px-3 py-2 text-sm text-[#6a655c] dark:border-[#34312c] dark:bg-[#1b1a17] dark:text-[#9d9890]">
+      <span className="font-medium">Your first try:</span> “{text}”{' '}
+      <span>Say it differently this time.</span>
     </div>
   );
 }

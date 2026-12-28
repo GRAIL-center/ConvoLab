@@ -145,6 +145,9 @@ model Scenario {
   // personas with matched names; they are reachable only through the study flow
   // (study.ts resolves them by slug) and are hidden from the public picker.
   audience  String   @default("general")
+  // Optional conversation starters shown under an empty chat (regular app
+  // only; study sessions never show starters). Empty = the generic list.
+  openingPrompts String[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

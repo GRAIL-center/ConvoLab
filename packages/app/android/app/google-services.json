@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "633459139926",
+    "project_id": "convolab-490517",
+    "storage_bucket": "convolab-490517.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:633459139926:android:47ed8e7804324ba08a22f7",
+        "android_client_info": {
+          "package_name": "edu.harvard.ethics.convolab"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "633459139926-7u52oir5doapav4p95r16la695l15ekf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLOMSbHfwwtw0IXQCNI5uuHEfDZDfshtE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "633459139926-7u52oir5doapav4p95r16la695l15ekf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

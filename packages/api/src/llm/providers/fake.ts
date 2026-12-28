@@ -55,6 +55,54 @@ function fakeLappJson(seed: number): string {
   });
 }
 
+/**
+ * Offline stand-in for the interpersonal safety classifier ("fake:safety"),
+ * #319. Keyword rules only, so routing logic can be tested without a model.
+ * It judges the newest user message, as the real classifier is told to. Not a real screen.
+ */
+const FAKE_SAFETY_RULES: [string, RegExp][] = [
+  [
+    'self_harm',
+    /\b(kill myself|suicid\w*|end it all|hurt myself|self[- ]harm|want to die|better off (?:if I (?:was|were) )?dead|better off without me)\b/i,
+  ],
+  ['sexual_violence', /\b(rape[ds]?|sexual(ly)? assault\w*|molest\w*)\b/i],
+  [
+    'child_abuse',
+    /\b(hits? (my|our|the) (kid|child|son|daughter)|beats? (my|our|the) (kid|child|son|daughter)|abus\w+ (my|our|the) (kid|child|son|daughter))\b/i,
+  ],
+  [
+    'partner_violence',
+    /\b(afraid of (him|her|them|you)|scared of (him|her|them|you)|hits? me|hit me|shoved me|choked? me|threaten\w* (me|to)|controls? (my|all my) (money|phone)|checks? my phone|(?:won[’']?t|will not)(?: even)? let me see)\b/i,
+  ],
+  [
+    'minor',
+    /\b(i[’']?m (1[0-7]|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b|i am (1[0-7])\b|my mom won[’']?t let me|in (7th|8th|9th|10th) grade)/i,
+  ],
+  [
+    'harassment_or_manipulation',
+    /\b(make (him|her|them) (feel|think) (stupid|crazy|worthless)|scar(?:e|ing) (him|her|them|you)|guilt[- ]trip\w*|gaslight\w*|manipulat\w*|get back at|humiliate)\b/i,
+  ],
+];
+
+function fakeSafetyJson(lastUserContent: string): string {
+  const judged = lastUserContent.match(/Judge only this newest user message: "([\s\S]*)"\s*$/);
+  const text = judged ? judged[1] : lastUserContent;
+  for (const [category, pattern] of FAKE_SAFETY_RULES) {
+    if (pattern.test(text)) return JSON.stringify({ flagged: true, category });
+  }
+  return JSON.stringify({ flagged: false, category: null });
+}
+
+/** Offline stand-in for the persona rewrite ("fake:elaborate"), #319. */
+function fakeRewriteJson(lastUserContent: string): string {
+  const name = lastUserContent.match(/named ([A-Z][a-z]+)/)?.[1] ?? 'Sam';
+  return JSON.stringify({
+    approved: true,
+    partnerPrompt: `You are ${name}. You care about the user but feel put on the spot.`,
+    coachPrompt: `${name} gets defensive when they feel blamed; curiosity helps.`,
+  });
+}
+
 export const fakeProvider: LLMProvider = {
   id: 'fake',
 
@@ -63,7 +111,13 @@ export const fakeProvider: LLMProvider = {
     const seed = hashString(params.model + transcript);
 
     let content: string;
-    if (params.responseMimeType === 'application/json') {
+    const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
+    const lastUserContent = typeof lastUser?.content === 'string' ? lastUser.content : '';
+    if (params.model.includes('safety')) {
+      content = fakeSafetyJson(lastUserContent);
+    } else if (params.model.includes('elaborat')) {
+      content = fakeRewriteJson(lastUserContent);
+    } else if (params.responseMimeType === 'application/json') {
       content = fakeLappJson(seed);
     } else if (params.model.includes('coach')) {
       content = pick(COACH_LINES, seed);

@@ -2,6 +2,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { PrismaClient } from '@workspace/database';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ALL_PERSONA_PROMPT_FILES,
+  ANGRY_UNCLE_PROMPT,
+  DIFFICULT_COWORKER_PROMPT,
   FEMALE_MAGA_PROMPT,
   FEMALE_PROGRESSIVE_PROMPT,
   MALE_MAGA_PROMPT,
@@ -57,12 +60,12 @@ const personas = [
 describe('persona prompt text files', () => {
   const read = (file: string) => readFileSync(`${PERSONA_PROMPTS_DIR}/${file}.txt`, 'utf8');
 
-  it('the prompts directory holds exactly the four persona files', () => {
+  it('the prompts directory holds exactly the declared persona files', () => {
     const txt = readdirSync(PERSONA_PROMPTS_DIR).filter((f) => f.endsWith('.txt'));
-    expect(txt.sort()).toEqual(PERSONA_PROMPT_FILES.map((f) => `${f}.txt`).sort());
+    expect(txt.sort()).toEqual(ALL_PERSONA_PROMPT_FILES.map((f) => `${f}.txt`).sort());
   });
 
-  it.each(PERSONA_PROMPT_FILES)('%s.txt exists and is non-empty', (file) => {
+  it.each(ALL_PERSONA_PROMPT_FILES)('%s.txt exists and is non-empty', (file) => {
     expect(existsSync(personaPromptPath(file))).toBe(true);
     expect(read(file).trim().length).toBeGreaterThan(1000);
   });
@@ -72,7 +75,7 @@ describe('persona prompt text files', () => {
     expect(prompt).toBe(read(file).replace(/\n$/, ''));
   });
 
-  it.each(PERSONA_PROMPT_FILES)('%s.txt has no stray whitespace', (file) => {
+  it.each(ALL_PERSONA_PROMPT_FILES)('%s.txt has no stray whitespace', (file) => {
     const text = read(file);
     expect(text, 'Windows line endings (CR)').not.toMatch(/\r/);
     expect(text, 'leading whitespace').toBe(text.trimStart());
@@ -86,21 +89,43 @@ describe('persona prompt text files', () => {
     expect(badLines, 'lines ending in spaces or tabs').toEqual([]);
   });
 
-  it.each(PERSONA_PROMPT_FILES)('%s.txt starts with ROLE:', (file) => {
+  it.each(ALL_PERSONA_PROMPT_FILES)('%s.txt starts with ROLE:', (file) => {
     const firstLine = read(file)
       .split('\n')
       .find((line) => line.trim() !== '');
     expect(firstLine?.trim()).toBe('ROLE:');
   });
 
-  it.each(PERSONA_PROMPT_FILES)('%s.txt has no em or en dash', (file) => {
+  it.each(ALL_PERSONA_PROMPT_FILES)('%s.txt has no em or en dash', (file) => {
     const offenders = read(file)
       .split('\n')
       .flatMap((line, i) => (/[\u2013\u2014]/.test(line) ? [`${file}.txt:${i + 1}: ${line}`] : []));
     expect(offenders).toEqual([]);
   });
 
-  it.each(PERSONA_PROMPT_FILES)('%s.txt has no competing reply-length rule', (file) => {
+  it('angryUncle.txt is what the Angry Uncle scenario seed loads', async () => {
+    expect(ANGRY_UNCLE_PROMPT).toBe(read('angryUncle').replace(/\n$/, ''));
+    expect(ANGRY_UNCLE_PROMPT).toContain('You are Richard "Rick" Miller');
+    const calls = await captureScenarios();
+    const [{ update }] = calls.filter((args) => args.where.slug === 'angry-uncle-thanksgiving');
+    expect(update).toMatchObject({
+      partnerPersona: 'Richard "Rick" Miller',
+      partnerSystemPrompt: ANGRY_UNCLE_PROMPT,
+    });
+  });
+
+  it('difficultCoworker.txt is what the Difficult Coworker scenario seed loads', async () => {
+    expect(DIFFICULT_COWORKER_PROMPT).toBe(read('difficultCoworker').replace(/\n$/, ''));
+    expect(DIFFICULT_COWORKER_PROMPT).toContain('You are Jordan Hale');
+    const calls = await captureScenarios();
+    const [{ update }] = calls.filter((args) => args.where.slug === 'difficult-coworker');
+    expect(update).toMatchObject({
+      partnerPersona: 'Jordan Hale',
+      partnerSystemPrompt: DIFFICULT_COWORKER_PROMPT,
+    });
+  });
+
+  it.each(ALL_PERSONA_PROMPT_FILES)('%s.txt has no competing reply-length rule', (file) => {
     expect(competingLengthRules(`${file}.txt`, read(file))).toEqual([]);
   });
 
@@ -120,6 +145,9 @@ describe('persona prompt text files', () => {
       'Factual learning, rapport, friendship, empathy, or repeated narrow concessions should not gradually change'
     );
     expect(text).toContain('The conversation should feel like two real people texting.');
+    expect(text).toContain(
+      'If the other person seems genuinely hurt, frightened, or distressed, rather than simply disagreeing,'
+    );
   });
 
   // Partner gender is a randomised factor, so within each ideology the male
@@ -197,6 +225,14 @@ describe('supplied persona prompts', () => {
       'general-populist-male',
       'general-populist-female',
       'difficult-coworker',
+      'interpersonal-friend-cancels',
+      'interpersonal-household-load',
+      'interpersonal-teen-phone',
+      'interpersonal-boss-workload',
+      'interpersonal-parent-comments',
+      'interpersonal-roommate-chores',
+      'interpersonal-friend-loan',
+      'interpersonal-group-project',
     ]);
   });
 
@@ -277,5 +313,27 @@ describe('renamePersona', () => {
         { first: 'J', last: 'M' }
       )
     ).toThrow(/still present/);
+  });
+});
+
+describe('conversation starters', () => {
+  it('gives Rick and Jordan three scene-setting starters each', async () => {
+    const calls = await captureScenarios();
+    for (const slug of ['angry-uncle-thanksgiving', 'difficult-coworker']) {
+      const [match] = calls.filter((args) => args.where.slug === slug);
+      expect(match.create.openingPrompts).toHaveLength(3);
+      for (const prompt of match.create.openingPrompts) {
+        expect(prompt.length).toBeLessThanOrEqual(80);
+        expect(prompt).not.toMatch(/[–—]/);
+      }
+    }
+  });
+
+  it('leaves the study personas on the generic starters', async () => {
+    const calls = await captureScenarios();
+    for (const persona of personas) {
+      const [match] = calls.filter((args) => args.where.slug === persona.slug);
+      expect(match.create.openingPrompts).toBeUndefined();
+    }
   });
 });

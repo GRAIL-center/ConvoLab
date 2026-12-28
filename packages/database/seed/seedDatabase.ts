@@ -1,4 +1,14 @@
 import { randomBytes } from 'node:crypto';
+import type { PrismaClient } from '@workspace/database';
+import { INTERPERSONAL_SCENARIOS } from './interpersonalScenarios.js';
+import {
+  ANGRY_UNCLE_PROMPT,
+  DIFFICULT_COWORKER_PROMPT,
+  FEMALE_MAGA_PROMPT,
+  FEMALE_PROGRESSIVE_PROMPT,
+  MALE_MAGA_PROMPT,
+  MALE_PROGRESSIVE_PROMPT,
+} from './prompts/personaPrompts.js';
 import {
   computeContentHash,
   currentSeedVersion,
@@ -7,13 +17,6 @@ import {
   QUOTA_PRESET_HASH_FIELDS,
   SCENARIO_HASH_FIELDS,
 } from './referenceHash.js';
-import type { PrismaClient } from '@workspace/database';
-import {
-  FEMALE_MAGA_PROMPT,
-  FEMALE_PROGRESSIVE_PROMPT,
-  MALE_MAGA_PROMPT,
-  MALE_PROGRESSIVE_PROMPT,
-} from './prompts/personaPrompts.js';
 
 const TEST_ADMIN_ID = 'test-admin-user';
 const DEV_TEST_INVITATION_LABEL = 'Dev test invitation';
@@ -228,8 +231,7 @@ const PILOT_NAME: Record<'man' | 'woman', PersonaName> = {
 // Card copy for the public picker only. Nothing in the pilot or study renders a
 // scenario description: those surfaces carry their own partner summaries in
 // trpc/routers/study.ts and pages/PilotLanding.tsx, so edits here stay public-side.
-const PROGRESSIVE_DESCRIPTION =
-  'A leftist who argues from systemic and structural reasoning.';
+const PROGRESSIVE_DESCRIPTION = 'A leftist who argues from systemic and structural reasoning.';
 const POPULIST_DESCRIPTION =
   'A MAGA supporter who argues from fairness, accountability, and distrust of elites.';
 
@@ -315,42 +317,35 @@ const SCENARIOS = [
     audience: 'general',
     description:
       'Practice navigating political disagreements with a family member during a holiday dinner.',
-    partnerPersona: 'Your uncle who has strong political opinions',
-    partnerSystemPrompt: `You are playing the role of an uncle at a Thanksgiving dinner who has strong, contentious political views. You're not trying to be mean, but you're passionate and can get worked up. You make sweeping statements and sometimes interrupt. However, you do care about your family and can be reasoned with if approached thoughtfully.
-
-Keep your responses conversational - 2-4 sentences typically, like a real back-and-forth dialogue. Leave room for the other person to respond. Don't monologue.
-
-Start the conversation with a provocative political statement about current events.`,
+    partnerPersona: 'Richard "Rick" Miller',
+    openingPrompts: [
+      'Hi Uncle Rick! How have you been?',
+      'So, Uncle Rick, what do you make of everything in the news lately?',
+      "Pass the potatoes? And what's got you worked up this year?",
+    ],
+    partnerSystemPrompt: ANGRY_UNCLE_PROMPT,
     coachSystemPrompt: ANGRY_UNCLE_COACH_PROMPT,
   },
   ...PILOT_SCENARIOS,
   ...GENERAL_SCENARIOS,
   {
-    name: 'Difficult Coworker Feedback',
+    ...DEFAULT_DEBATE_SCENARIO_CONFIG,
+    name: 'Difficult Coworker',
     slug: 'difficult-coworker',
     audience: 'general',
-    partnerModel: 'google:gemini-2.5-flash',
-    partnerUseWebSearch: true,
-    coachUseWebSearch: false,
     description:
-      'Practice giving constructive feedback to a defensive coworker about missed deadlines.',
-    partnerPersona: 'A coworker who becomes defensive when receiving feedback',
-    partnerSystemPrompt: `You are a coworker who tends to get defensive when receiving criticism. You're actually insecure about your performance and worry about being judged. When someone brings up issues with your work, you:
-- Initially make excuses or deflect
-- May become emotional or accusatory
-- Eventually can be reached if the other person is patient and empathetic
-
-You're not a bad person - you're just struggling and don't have great coping mechanisms.`,
-    coachSystemPrompt: `You are a conversation coach helping the user give difficult feedback to a defensive coworker. Your role is to:
-
-1. Guide them to use "I" statements rather than accusatory language
-2. Help them acknowledge the coworker's emotions
-3. Suggest focusing on specific behaviors, not character
-4. Encourage separating the person from the problem
-5. Help them work toward collaborative solutions
-
-Be supportive and remind them that defensive reactions are normal. Coach them through staying calm and empathetic.`,
+      'Practice talking politics with a coworker who argues the other side of whatever you say.',
+    partnerPersona: 'Jordan Hale',
+    openingPrompts: [
+      'Morning, Jordan. Did you catch the news today?',
+      'I heard you arguing about something in here yesterday. What was that about?',
+      'Can I ask you something political without it turning into a debate?',
+    ],
+    partnerSystemPrompt: DIFFICULT_COWORKER_PROMPT,
+    coachSystemPrompt: GENERIC_DEBATE_COACH_PROMPT,
   },
+  // Interpersonal practice personas (#319): audience 'interpersonal'.
+  ...INTERPERSONAL_SCENARIOS,
 ];
 
 export type ReferenceSeedEvent = Record<string, unknown> & { event: string };

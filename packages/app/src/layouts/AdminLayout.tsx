@@ -26,7 +26,9 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-gray-100">
+    // Safe-area insets: clear of the iPhone status bar, notch and home bar
+    // (#248 step 1). All 0 in a desktop browser.
+    <div className="flex h-dvh flex-col bg-gray-100 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* Site banner */}
       {siteBanner && (
         <div
@@ -37,7 +39,7 @@ export function AdminLayout() {
       )}
 
       {/* Header */}
-      <header className="flex-shrink-0 border-b border-gray-200 bg-white">
+      <header className="flex-shrink-0 border-b border-gray-200 bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-4">
             <a href="/" className="text-xl font-bold text-gray-900 hover:text-gray-700">

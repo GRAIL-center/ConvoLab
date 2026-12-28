@@ -9,7 +9,8 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
 import { AdminLayout } from './layouts/AdminLayout';
 import { apiUrl } from './lib/apiUrl';
-import { isNativeApp, NATIVE_SIGN_IN_COMPLETE_EVENT, nativeAuthHeaders } from './lib/authToken';
+import { trpcRequestHeaders } from './lib/appCheck';
+import { isNativeApp, NATIVE_SIGN_IN_COMPLETE_EVENT } from './lib/authToken';
 import { Feedback } from './pages/admin/Feedback';
 import { Telemetry } from './pages/admin/Telemetry';
 import { UserDetail } from './pages/admin/UserDetail';
@@ -20,6 +21,7 @@ import { Invite } from './pages/Invite';
 import LoginPage from './pages/Login';
 import { PilotLanding } from './pages/PilotLanding';
 import { PracticeLanding } from './pages/PracticeLanding';
+import { PrivacyPolicy } from './pages/privacy/PrivacyPolicy';
 import { InvitationDetail } from './pages/research/InvitationDetail';
 import { InvitationList } from './pages/research/InvitationList';
 import { ObserveSession } from './pages/research/ObserveSession';
@@ -41,9 +43,10 @@ function makeTRPCClient() {
       httpBatchLink({
         url: apiUrl('/trpc'),
         // {} on the website; bearer + X-ConvoLab-Client inside the native app
-        // (plan 18, step 6). Read per request so a token stored after sign-in
-        // is picked up without a reload.
-        headers: nativeAuthHeaders,
+        // (plan 18, step 6), plus the App Check token on practice.start there
+        // (#243). Read per request so a token stored after sign-in is picked
+        // up without a reload.
+        headers: trpcRequestHeaders,
         fetch(url, options) {
           return fetch(url, {
             ...options,
@@ -118,6 +121,7 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<Navigate to="/login?mode=signup" replace />} />
             <Route path="/study" element={<Study />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
 
             {/* Admin area with sidebar layout */}
             <Route path="/admin" element={<AdminLayout />}>
@@ -161,7 +165,7 @@ export function App() {
                   <header
                     className="bg-white/95 dark:bg-[rgba(30,30,30,0.95)] backdrop-blur-sm
                                      border-b border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.08)]
-                                     sticky top-0 z-10"
+                                     sticky top-0 z-10 pt-[env(safe-area-inset-top)]"
                   >
                     {/*
                       ── HEADER HEIGHT ──────────────────────────────

@@ -1,6 +1,7 @@
+import { Link } from 'react-router-dom';
 import { placeholderCopy } from './placeholderCopy';
 import { Reveal } from './Reveal';
-import { muted, section, sectionTitle } from './ui';
+import { muted, section, sectionTitle, textLink } from './ui';
 
 export function FaqSection() {
   return (
@@ -37,6 +38,18 @@ export function FaqSection() {
                 </summary>
                 <p className={`-mt-1 pb-6 pr-12 text-[0.95rem] leading-relaxed ${muted}`}>
                   {item.a}
+                  {'link' in item && (
+                    <>
+                      {' '}
+                      <Link
+                        to={item.link.to}
+                        className={`underline decoration-black/25 underline-offset-[3px] dark:decoration-white/30 ${textLink}`}
+                      >
+                        {item.link.label}
+                      </Link>
+                      .
+                    </>
+                  )}
                 </p>
               </details>
             ))}

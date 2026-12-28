@@ -13,6 +13,22 @@ const config: CapacitorConfig = {
   appId: 'edu.harvard.ethics.convolab',
   appName: 'ConvoLab',
   webDir: 'dist',
+  // Native plugins that `cap sync` (part of `pnpm app:build`) wires into
+  // ios/ and android/ (see docs/app-check-setup.md). Any other native plugin
+  // must be listed here too, or `cap sync` leaves it out: '@capacitor/share'
+  // from PR #280 (#249) as soon as both are on main, and whatever #237 adds.
+  includePlugins: ['@capacitor-firebase/app-check'],
+  experimental: {
+    ios: {
+      spm: {
+        // The plugin's own advice for Swift Package Manager builds, to avoid a
+        // package identity clash with firebase-ios-sdk.
+        packageOptions: {
+          '@capacitor-firebase/app-check': { symlink: true },
+        },
+      },
+    },
+  },
 };
 
 export default config;

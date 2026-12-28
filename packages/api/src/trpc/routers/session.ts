@@ -4,6 +4,7 @@ import { createSession, listSessions } from '../../data/index.js';
 import { parseQuota } from '../../lib/quota.js';
 import { TelemetryEvents, track } from '../../lib/telemetry.js';
 import { generateToken } from '../../lib/tokens.js';
+import { trustedCustomPrompts } from '../../lib/trustedCustomPrompts.js';
 import { protectedProcedure, publicProcedure, router } from '../procedures.js';
 
 type SessionSummarySource = {
@@ -50,14 +51,74 @@ function numericCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * The quota every non-staff conversation gets: the same preset the public
+ * landing page's practice.start uses. Only STAFF and ADMIN may pick another
+ * (#324); a presetName sent by anyone else is ignored rather than rejected, so
+ * an old cached bundle that still sends one keeps working.
+ */
+export const PUBLIC_PRESET_NAME = 'public-practice';
+
+function isStaffRole(role: unknown): boolean {
+  return role === 'STAFF' || role === 'ADMIN';
+}
+
+/**
+ * New conversations a non-staff user may start through startNew in 24 hours
+ * (B28, #329). Each one mints a fresh public-practice invitation, i.e. a fresh
+ * token quota, so without a cap the quota means nothing. Counts every session
+ * the user started in the window, whatever started it. Deliberately minimal;
+ * see open PR #277 for fuller practice limits.
+ */
+export const DAILY_START_LIMIT = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function timeOf(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'string' || typeof value === 'number') return new Date(value).getTime();
+  if (value && typeof (value as { toDate?: unknown }).toDate === 'function') {
+    return (value as { toDate: () => Date }).toDate().getTime();
+  }
+  return Number.NaN;
+}
+
+async function assertUnderDailyStartLimit(userId: string): Promise<void> {
+  // Equality on userId only (single-field index, the same query /home's
+  // history uses); the time window is applied here, not in Firestore.
+  const sessions = await listSessions({ userId });
+  const since = Date.now() - DAY_MS;
+  const recent = sessions.filter((s) => timeOf(s.startedAt) >= since).length;
+  if (recent >= DAILY_START_LIMIT) {
+    throw new TRPCError({
+      code: 'TOO_MANY_REQUESTS',
+      message: 'You have started a lot of conversations today. Please come back tomorrow.',
+    });
+  }
+}
+
+/**
+ * What a non-staff user may start by scenario id: what the public picker
+ * lists (scenario.list: active, not a pilot persona). practice.start also
+ * refuses inactive scenarios. Staff and admins may start any scenario, as
+ * before.
+ */
+function mayStartScenario(
+  scenario: { isActive?: unknown; audience?: unknown },
+  isStaff: boolean
+): boolean {
+  if (isStaff) return true;
+  return scenario.isActive === true && scenario.audience !== 'pilot';
+}
+
 const scenarioIdSchema = z
   .union([z.number().int().positive(), z.string().trim().min(1)])
   .optional();
 
 export const sessionRouter = router({
   /**
-   * Start a new conversation session (any authenticated user).
-   * Creates an auto-assigned invitation and session in one step.
+   * Start a new conversation session (any authenticated user, guests included).
+   * Creates an auto-assigned invitation and session in one step. Staff pick
+   * the quota preset; everyone else gets PUBLIC_PRESET_NAME.
    *
    * Supports two modes:
    * 1. Predefined scenario: provide scenarioId
@@ -67,7 +128,8 @@ export const sessionRouter = router({
     .input(
       z
         .object({
-          presetName: z.string(),
+          // Honoured for STAFF/ADMIN only; ignored for everyone else.
+          presetName: z.string().optional(),
           // Option 1: Predefined scenario
           scenarioId: scenarioIdSchema,
           // Option 2: Custom scenario (provide elaborated result from preview)
@@ -80,15 +142,21 @@ export const sessionRouter = router({
               coachPrompt: z.string(),
             })
             .optional(),
+          // From scenario.elaborate; without a valid one the server rewrites
+          // the prompts itself (B28).
+          signature: z.string().max(200).optional(),
         })
         .refine((data) => data.scenarioId || (data.customDescription && data.elaborated), {
           message: 'Either scenarioId or customDescription+elaborated must be provided',
         })
     )
     .mutation(async ({ ctx, input }) => {
-      // Get quota preset
+      const isStaff = isStaffRole(ctx.user.role);
+      if (!isStaff) await assertUnderDailyStartLimit(String(ctx.user.id));
+
+      const presetName = isStaff && input.presetName ? input.presetName : PUBLIC_PRESET_NAME;
       const preset = await ctx.prisma.quotaPreset.findUnique({
-        where: { name: input.presetName },
+        where: { name: presetName },
       });
 
       if (!preset) {
@@ -102,12 +170,12 @@ export const sessionRouter = router({
 
       // Predefined scenario path
       if (input.scenarioId) {
-				const scenario = await ctx.prisma.scenario.findUnique({
-					where: { id: input.scenarioId } as ScenarioWhereUnique,
-					select: { id: true, name: true, slug: true },
-				});
+        const scenario = await ctx.prisma.scenario.findUnique({
+          where: { id: input.scenarioId } as ScenarioWhereUnique,
+          select: { id: true, name: true, slug: true, isActive: true, audience: true },
+        });
 
-        if (!scenario) {
+        if (!scenario || !mayStartScenario(scenario, isStaff)) {
           throw new TRPCError({
             code: 'NOT_FOUND',
             message: 'Scenario not found',
@@ -151,13 +219,19 @@ export const sessionRouter = router({
       }
 
       // Custom scenario path
-      const { customDescription, elaborated } = input;
-      if (!customDescription || !elaborated) {
+      const { customDescription } = input;
+      if (!customDescription || !input.elaborated) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Custom scenario requires description and elaborated prompts',
         });
       }
+      const elaborated = await trustedCustomPrompts(
+        customDescription,
+        input.elaborated,
+        input.signature,
+        { logger: ctx.req?.log }
+      );
 
       const invitation = await ctx.prisma.invitation.create({
         data: {

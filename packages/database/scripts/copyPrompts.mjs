@@ -16,3 +16,12 @@ if (files.length === 0) throw new Error(`copyPrompts: no .txt files in ${from}`)
 mkdirSync(to, { recursive: true });
 for (const f of files) copyFileSync(join(from, f), join(to, f));
 console.log(`copyPrompts: copied ${files.length} prompt file(s) to dist/seed/prompts`);
+
+// Interpersonal persona prompts (#319) live in their own subfolder.
+const fromIp = join(from, 'interpersonal');
+const toIp = join(to, 'interpersonal');
+const ipFiles = readdirSync(fromIp).filter((f) => f.endsWith('.txt'));
+if (ipFiles.length === 0) throw new Error(`copyPrompts: no .txt files in ${fromIp}`);
+mkdirSync(toIp, { recursive: true });
+for (const f of ipFiles) copyFileSync(join(fromIp, f), join(toIp, f));
+console.log(`copyPrompts: copied ${ipFiles.length} interpersonal prompt file(s)`);

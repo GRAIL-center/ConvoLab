@@ -174,7 +174,7 @@ describe('reconcileReferenceData', () => {
     const doc = storedDocs('scenarios').get('hand-edited')!;
     expect(doc.adminNote).toBe('keep me');
     expect(doc.createdAt).toBe('2026-01-01T00:00:00.000Z');
-    expect(doc.name).toBe('Difficult Coworker Feedback');
+    expect(doc.name).toBe('Difficult Coworker');
     expect(doc.contentHash).not.toBe('stale-hash');
   });
 
@@ -279,7 +279,7 @@ describe('reconcileReferenceData dryRun', () => {
     const strip = (s: typeof dry) =>
       s.report.map(({ kind, key, action }) => ({ kind, key, action }));
     expect(strip(real)).toEqual(strip(dry));
-    expect(storedBySlug('difficult-coworker').data.name).toBe('Difficult Coworker Feedback');
+    expect(storedBySlug('difficult-coworker').data.name).toBe('Difficult Coworker');
   });
 });
 
