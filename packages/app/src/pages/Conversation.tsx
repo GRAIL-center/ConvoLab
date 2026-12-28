@@ -479,8 +479,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     );
   }
 
-  // Loading state
-  if (status === 'connecting' && !scenario) {
+  // Loading state. The socket is "connected" as soon as it opens, one round
+  // trip before the server says who the partner is and whether "Before you
+  // start" is still needed; without the scenario the page would show an empty
+  // conversation for an instant and then jump (#339). A reconnect keeps the
+  // scenario it has, so it never comes back here.
+  if ((status === 'connecting' || status === 'connected') && !scenario) {
     return (
       <FullScreenMessage
         message={
