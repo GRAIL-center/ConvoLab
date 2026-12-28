@@ -60,12 +60,47 @@ export function interpersonalPartnerName(
   return lead && /^\p{Lu}[\p{L}'’-]{0,29}$/u.test(lead) ? lead : undefined;
 }
 
+/** The generic opener hint, for a user's own situation and personas without their own. */
+const OPENER_HINT =
+  'You go first. Name one specific moment, say how it felt for you, and ask how they see it.';
+
+/**
+ * Opener hints written for each persona (Hanna, 28 Dec 2026): the generic
+ * hint did not tell a parent to raise the late-night phone use. Same shape
+ * as the generic one: name the specific thing, say what it means for you,
+ * ask for their side.
+ */
+const PERSONA_OPENER_HINTS: Record<string, string> = {
+  'interpersonal-friend-cancels':
+    "You go first. Name one evening that fell through, say how it felt, and ask what's been going on for her.",
+  'interpersonal-household-load':
+    'You go first. Name one task that keeps landing on you, say how it feels, and ask how they see the split.',
+  'interpersonal-teen-phone':
+    'You go first. Bring up the late-night phone use, say why it worries you, and ask how they see it.',
+  'interpersonal-boss-workload':
+    "You go first. Name what's on your plate, say what it's costing you, and ask what could move or wait.",
+  'interpersonal-parent-comments':
+    'You go first. Name one recent comment about the kids, say how it landed, and ask what was behind it for her.',
+  'interpersonal-roommate-chores':
+    'You go first. Name the dishes or the trash, say how it affects you, and ask how they see it.',
+  'interpersonal-friend-loan':
+    "You go first. Bring up the $120 and the missed date, say what it means for you, and ask what's realistic.",
+  'interpersonal-group-project':
+    'You go first. Name the missing draft and what it means for Friday, and ask what they can hand over.',
+};
+
 /**
  * Empty-conversation text for an interpersonal session (replaces the partisan
  * intro). When the other person brought it up (setup, #319), it is about
- * responding rather than opening.
+ * responding rather than opening. `slug` picks the persona's own opener hint;
+ * leave it out when the user described their own situation, which the
+ * persona's hint would not fit.
  */
-export function interpersonalIntro(partnerName: string | undefined, partnerSpokeFirst = false) {
+export function interpersonalIntro(
+  partnerName: string | undefined,
+  partnerSpokeFirst = false,
+  slug?: string | null
+) {
   const who = partnerName ?? 'Your partner';
   if (partnerSpokeFirst) {
     return {
@@ -75,7 +110,7 @@ export function interpersonalIntro(partnerName: string | undefined, partnerSpoke
   }
   return {
     heading: `${who} is ready when you are.`,
-    body: 'You go first. Name one specific moment, say how it felt for you, and ask how they see it.',
+    body: PERSONA_OPENER_HINTS[slug ?? ''] ?? OPENER_HINT,
   };
 }
 

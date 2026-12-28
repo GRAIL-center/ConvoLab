@@ -54,6 +54,22 @@ describe('conversation screen naming', () => {
     expect(interpersonalIntro(undefined).heading).toBe('Your partner is ready when you are.');
     expect(interpersonalIntro('Maya').body).toMatch(/one specific moment/);
   });
+
+  it("gives each persona its own opener hint, and the generic one for the user's own situation", () => {
+    expect(interpersonalIntro('Riley', false, 'interpersonal-teen-phone').body).toContain(
+      'late-night phone use'
+    );
+    expect(interpersonalIntro('Mom', false, 'interpersonal-parent-comments').body).toContain(
+      'comment about the kids'
+    );
+    // Own situation (no slug) or a persona without a hint: the generic one.
+    expect(interpersonalIntro('Riley', false, undefined).body).toMatch(/one specific moment/);
+    expect(interpersonalIntro('Jess', false, 'custom-x').body).toMatch(/one specific moment/);
+    // When they brought it up, it is about responding, whatever the persona.
+    expect(interpersonalIntro('Riley', true, 'interpersonal-teen-phone').heading).toBe(
+      'Riley brought it up.'
+    );
+  });
 });
 
 describe('set-aside turns', () => {
