@@ -20,6 +20,18 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-28 20:05: persona setup options and openers tailored per persona (code and prompts)
+
+- **Why.** Hanna, 28 Dec, testing on her iPhone: the "Before you start" answers were one shared list (a 15-year-old could be "Feels unappreciated"), and the opener hint was the same for every persona. She also asked that openers ask about the other person's side first and save the user's own reaction for later.
+- **What changed** (PRs #336 and #337), general-app persona sessions only:
+  - Each of the eight personas has its own options for how the other person reacts, what is going on for them, what worries the user, and a good outcome.
+  - Each persona has its own "You go first" hint: name the specific thing and ask about their side; "your side can wait until they've explained".
+  - The coach's turn-1 checklist now looks for that opener (a curious question, the user's reaction held back) instead of "I felt...". The shared partner rule softens on a specific moment plus real curiosity. The Maya, Alex and Mom coach notes match.
+- **What did not change.** Study and pilot scenarios: the assembled partner prompts are byte-identical (`partnerPromptFrozen.safe.test.ts`), and the startup reconcile re-saved only the eight persona scenarios (0 created, 8 updated, 15 unchanged). None of this code runs for sessions with a `studySource`.
+- **Expected effect.** None on study sessions. General-app persona sessions get persona-specific setup choices and a different opener coaching.
+- **Live.** Revision `convolab-api-00173-grs` (main d9d5bcc), 100% traffic from about 2026-12-28 20:05 UTC; reconcile logged at 20:05:16-18 UTC. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** General-app persona sessions started from 20:05 UTC on. No study session.
+
 ## 2026-12-27 19:24: two more general-app practice personas (prompts)
 
 - **Why.** Issue #319: Nebras added two practice personas to the six chosen with Tomer on 18 Dec (Hanna approved, 27 Dec).
