@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli';
+import { KeyboardResize } from '@capacitor/keyboard';
 
 // The installed iOS and Android app (#236). The web build in dist/ is bundled
 // inside the app, not loaded from convolab.us, so it runs offline-first and
@@ -17,7 +18,15 @@ const config: CapacitorConfig = {
   // ios/ and android/ (see docs/app-check-setup.md). Any other native plugin
   // must be listed here too, or `cap sync` leaves it out: '@capacitor/share'
   // from PR #280 (#249) as soon as both are on main, and whatever #237 adds.
-  includePlugins: ['@capacitor-firebase/app-check'],
+  includePlugins: ['@capacitor-firebase/app-check', '@capacitor/keyboard'],
+  plugins: {
+    // iOS: the keyboard shrinks the whole web view instead of the page being
+    // panned up under it. Without this, an iPhone 17 on build 2 kept the page
+    // full height with the keyboard open and slid it up by the keyboard's
+    // height, so the header, tabs and newest messages went off screen
+    // (Hanna, 28 Dec 2026). useKeyboardViewportHeight stays for the website.
+    Keyboard: { resize: KeyboardResize.Native },
+  },
   experimental: {
     ios: {
       spm: {
