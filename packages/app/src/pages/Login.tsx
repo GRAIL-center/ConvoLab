@@ -4,13 +4,14 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signOut,
   type User,
   updateProfile,
 } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
-import { apiUrl } from '../lib/apiUrl';
+import { apiUrl, publicUrl } from '../lib/apiUrl';
 import { isNativeApp, nativeAuthHeaders, setAuthToken, startNativeSignIn } from '../lib/authToken';
 import { firebaseAuth, firebaseAuthConfigured } from '../lib/firebase';
 import {
@@ -122,7 +123,7 @@ export default function LoginPage() {
   }, [authData, navigate, next]);
 
   const actionCodeSettings = {
-    url: `${window.location.origin}/login?${mode === 'reset' ? 'reset=1' : 'verified=1'}`,
+    url: publicUrl(`/login?${mode === 'reset' ? 'reset=1' : 'verified=1'}`),
     handleCodeInApp: false,
   };
 
@@ -147,9 +148,11 @@ export default function LoginPage() {
     };
     if (!response.ok) {
       if (result.error === 'firebase_auth_unavailable') {
-        throw new Error(
-          'Server Firebase Auth verification is not configured. Check API credentials.'
-        );
+        throw new Error("Email sign-in isn't available right now. Please continue with Google.");
+      }
+      if (result.error === 'email_uses_other_sign_in') {
+        if (firebaseAuth) await signOut(firebaseAuth);
+        throw new Error('This email already signs in with Google. Use Continue with Google.');
       }
       throw new Error('Could not finish signing in. Please try again.');
     }
@@ -268,8 +271,13 @@ export default function LoginPage() {
     window.location.assign(apiUrl(`/api/auth/google?next=${encodeURIComponent(next)}`));
   };
 
-  const heading =
-    mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset password' : 'Sign in';
+  const heading = !firebaseAuthConfigured
+    ? 'Sign in'
+    : mode === 'signup'
+      ? 'Create your account'
+      : mode === 'reset'
+        ? 'Reset password'
+        : 'Sign in';
 
   return (
     <main className="min-h-screen bg-[#f7faf9] px-4 py-12 text-[#1a1916] dark:bg-[#11110f] dark:text-[#f2efe7]">
@@ -284,9 +292,11 @@ export default function LoginPage() {
             {heading}
           </h1>
           <p className="mt-2 text-center text-sm text-[#7a756c] dark:text-[#a6a195]">
-            {mode === 'reset'
-              ? 'We’ll email you a link to choose a new password.'
-              : 'Use your email and password, or continue with Google.'}
+            {firebaseAuthConfigured
+              ? mode === 'reset'
+                ? 'We’ll email you a link to choose a new password.'
+                : 'Use your email and password, or continue with Google.'
+              : "Email sign-in isn't available right now. Please continue with Google."}
           </p>
 
           <button
@@ -297,176 +307,180 @@ export default function LoginPage() {
             Continue with Google
           </button>
 
-          <div className="my-5 flex items-center gap-3 text-xs text-[#7a756c] dark:text-[#a6a195]">
-            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-            or email and password
-            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-          </div>
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">
+              {error}
+            </p>
+          )}
+          {message && (
+            <output className="mt-4 block text-sm text-[#28746b] dark:text-[#83c9be]">
+              {message}
+            </output>
+          )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'signup' && (
-              <div>
-                <label htmlFor="name" className="mb-1.5 block text-sm font-medium">
-                  Name (optional)
-                </label>
-                <input
-                  id="name"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
-                />
+          {firebaseAuthConfigured && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-[#7a756c] dark:text-[#a6a195]">
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+                or email and password
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
               </div>
-            )}
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
-              />
-            </div>
-            {mode !== 'reset' && (
-              <div>
-                <label htmlFor="password" className="mb-1.5 block text-sm font-medium">
-                  Password
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  minLength={mode === 'signup' ? MIN_SIGNUP_PASSWORD_LENGTH : undefined}
-                  required
-                  aria-describedby={mode === 'signup' ? 'password-requirements' : undefined}
-                  aria-invalid={
-                    mode === 'signup' && password.length > 0
-                      ? !passwordRequirements.hasMinimumLength ||
-                        !passwordRequirements.hasUppercase ||
-                        !passwordRequirements.hasLowercase
-                      : undefined
-                  }
-                  className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
-                />
+
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === 'signup' && (
-                  <p
-                    id="password-requirements"
-                    aria-live="polite"
-                    className="mt-1.5 text-xs text-[#7a756c] dark:text-[#a6a195]"
+                  <div>
+                    <label htmlFor="name" className="mb-1.5 block text-sm font-medium">
+                      Name (optional)
+                    </label>
+                    <input
+                      id="name"
+                      autoComplete="name"
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium">
+                    Email
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
+                  />
+                </div>
+                {mode !== 'reset' && (
+                  <div>
+                    <label htmlFor="password" className="mb-1.5 block text-sm font-medium">
+                      Password
+                    </label>
+                    <input
+                      id="password"
+                      type="password"
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      minLength={mode === 'signup' ? MIN_SIGNUP_PASSWORD_LENGTH : undefined}
+                      required
+                      aria-describedby={mode === 'signup' ? 'password-requirements' : undefined}
+                      aria-invalid={
+                        mode === 'signup' && password.length > 0
+                          ? !passwordRequirements.hasMinimumLength ||
+                            !passwordRequirements.hasUppercase ||
+                            !passwordRequirements.hasLowercase
+                          : undefined
+                      }
+                      className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
+                    />
+                    {mode === 'signup' && (
+                      <p
+                        id="password-requirements"
+                        aria-live="polite"
+                        className="mt-1.5 text-xs text-[#7a756c] dark:text-[#a6a195]"
+                      >
+                        {passwordGuidance}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy || !firebaseAuthConfigured || (mode === 'reset' && resetEmailSent)}
+                  className="w-full rounded-xl bg-[#328278] px-4 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#eeeae1] dark:text-[#151513]"
+                >
+                  {busy
+                    ? 'Please wait…'
+                    : mode === 'signup'
+                      ? 'Create account'
+                      : mode === 'reset'
+                        ? resetEmailSent
+                          ? 'Reset email requested'
+                          : 'Send reset link'
+                        : 'Sign in with email'}
+                </button>
+              </form>
+
+              {pendingVerification && (
+                <button
+                  type="button"
+                  onClick={resendVerification}
+                  disabled={busy || resendCooldownSeconds > 0}
+                  className="mt-4 w-full text-sm text-[#28746b] underline disabled:opacity-50 dark:text-[#83c9be]"
+                >
+                  {resendCooldownSeconds > 0
+                    ? `Resend verification email in ${resendCooldownSeconds}s`
+                    : 'Resend verification email'}
+                </button>
+              )}
+
+              {mode === 'reset' && resetEmailSent && (
+                <button
+                  type="button"
+                  onClick={resendPasswordReset}
+                  disabled={busy || resendCooldownSeconds > 0 || !firebaseAuthConfigured}
+                  className="mt-4 w-full text-sm text-[#28746b] underline disabled:opacity-50 dark:text-[#83c9be]"
+                >
+                  {resendCooldownSeconds > 0
+                    ? `Resend password reset email in ${resendCooldownSeconds}s`
+                    : 'Resend password reset email'}
+                </button>
+              )}
+
+              <div className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm text-[#7a756c] dark:text-[#a6a195]">
+                {mode === 'signin' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetVerificationFlow();
+                        setMode('signup');
+                        setError(null);
+                        setMessage(null);
+                      }}
+                      className="underline"
+                    >
+                      Create account
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetVerificationFlow();
+                        setMode('reset');
+                        setError(null);
+                        setMessage(null);
+                      }}
+                      className="underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </>
+                )}
+                {mode !== 'signin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetVerificationFlow();
+                      setMode('signin');
+                      setError(null);
+                      setMessage(null);
+                    }}
+                    className="underline"
                   >
-                    {passwordGuidance}
-                  </p>
+                    Back to sign in
+                  </button>
                 )}
               </div>
-            )}
-
-            {error && (
-              <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-                {error}
-              </p>
-            )}
-            {message && (
-              <output className="block text-sm text-[#28746b] dark:text-[#83c9be]">
-                {message}
-              </output>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy || !firebaseAuthConfigured || (mode === 'reset' && resetEmailSent)}
-              className="w-full rounded-xl bg-[#328278] px-4 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#eeeae1] dark:text-[#151513]"
-            >
-              {busy
-                ? 'Please wait…'
-                : mode === 'signup'
-                  ? 'Create account'
-                  : mode === 'reset'
-                    ? resetEmailSent
-                      ? 'Reset email requested'
-                      : 'Send reset link'
-                    : 'Sign in with email'}
-            </button>
-          </form>
-
-          {pendingVerification && (
-            <button
-              type="button"
-              onClick={resendVerification}
-              disabled={busy || resendCooldownSeconds > 0}
-              className="mt-4 w-full text-sm text-[#28746b] underline disabled:opacity-50 dark:text-[#83c9be]"
-            >
-              {resendCooldownSeconds > 0
-                ? `Resend verification email in ${resendCooldownSeconds}s`
-                : 'Resend verification email'}
-            </button>
+            </>
           )}
 
-          {mode === 'reset' && resetEmailSent && (
-            <button
-              type="button"
-              onClick={resendPasswordReset}
-              disabled={busy || resendCooldownSeconds > 0 || !firebaseAuthConfigured}
-              className="mt-4 w-full text-sm text-[#28746b] underline disabled:opacity-50 dark:text-[#83c9be]"
-            >
-              {resendCooldownSeconds > 0
-                ? `Resend password reset email in ${resendCooldownSeconds}s`
-                : 'Resend password reset email'}
-            </button>
-          )}
-
-          <div className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm text-[#7a756c] dark:text-[#a6a195]">
-            {mode === 'signin' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetVerificationFlow();
-                    setMode('signup');
-                    setError(null);
-                    setMessage(null);
-                  }}
-                  className="underline"
-                >
-                  Create account
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetVerificationFlow();
-                    setMode('reset');
-                    setError(null);
-                    setMessage(null);
-                  }}
-                  className="underline"
-                >
-                  Forgot password?
-                </button>
-              </>
-            )}
-            {mode !== 'signin' && (
-              <button
-                type="button"
-                onClick={() => {
-                  resetVerificationFlow();
-                  setMode('signin');
-                  setError(null);
-                  setMessage(null);
-                }}
-                className="underline"
-              >
-                Back to sign in
-              </button>
-            )}
-          </div>
-
-          {!firebaseAuthConfigured && (
+          {!firebaseAuthConfigured && import.meta.env.DEV && (
             <p className="mt-5 text-center text-xs text-amber-800 dark:text-amber-200">
               Add the Firebase web config values to packages/app/.env.local, then restart Vite.
             </p>

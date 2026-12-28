@@ -73,6 +73,9 @@ async function firebaseAuthRoutes(fastify: FastifyInstance) {
         request.session.options({ maxAge: 90 * 24 * 60 * 60 });
         return { userId: result.user.id };
       } catch (error) {
+        if (error instanceof Error && error.message === 'firebase_email_already_linked') {
+          return reply.status(409).send({ error: 'email_uses_other_sign_in' });
+        }
         request.log.error({ err: error }, 'Firebase account exchange failed');
         return reply.status(500).send({ error: 'firebase_account_exchange_failed' });
       }

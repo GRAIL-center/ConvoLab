@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleGoogleAuth } from '../../auth/handlers.js';
 import { verifyAuthToken } from '../../lib/authToken.js';
 import { testPrisma } from '../setup.js';
 
@@ -61,6 +62,35 @@ describe('POST /api/auth/firebase/session', () => {
 
     expect(response.statusCode).toBe(403);
     expect(await testPrisma.user.count()).toBe(0);
+  });
+
+  it('returns 409 when the verified email already belongs to another sign-in identity', async () => {
+    await handleGoogleAuth(
+      {
+        sub: 'google-existing-account',
+        email: 'existing@example.com',
+        name: 'Existing Google User',
+      },
+      undefined,
+      testPrisma
+    );
+    verifyIdToken.mockResolvedValue({
+      uid: 'firebase-new-email-account',
+      email: 'existing@example.com',
+      email_verified: true,
+      firebase: { sign_in_provider: 'password' },
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/firebase/session',
+      headers: { 'x-convolab-client': 'native' },
+      payload: { idToken: 'firebase-id-token' },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: 'email_uses_other_sign_in' });
+    expect(await testPrisma.externalIdentity.count({ where: { provider: 'firebase' } })).toBe(0);
   });
 
   it('returns unauthorized for invalid Firebase tokens and unavailable for Admin credentials', async () => {
