@@ -58,4 +58,11 @@ describe('interpersonal persona scenarios (#319)', () => {
       expect(s.partnerSystemPrompt).not.toMatch(/intensity|difficulty level|hard mode/i);
     }
   });
+
+  it("coaches the opener as asking about their side first, the user's reaction later (Hanna, 28 Dec 2026)", () => {
+    expect(INTERPERSONAL_COACH_FRAMEWORK).toContain('asks what was going on for the other person');
+    expect(INTERPERSONAL_COACH_FRAMEWORK).toContain("holds back the user's own reaction for now");
+    expect(INTERPERSONAL_COACH_FRAMEWORK).not.toContain('I felt');
+    expect(INTERPERSONAL_PARTNER_RULES).not.toContain('I felt');
+  });
 });

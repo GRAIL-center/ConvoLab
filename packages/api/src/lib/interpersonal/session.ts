@@ -62,31 +62,33 @@ export function interpersonalPartnerName(
 
 /** The generic opener hint, for a user's own situation and personas without their own. */
 const OPENER_HINT =
-  'You go first. Name one specific moment, say how it felt for you, and ask how they see it.';
+  "You go first. Name one specific moment and ask what was going on for them. Your side can wait until they've explained.";
 
 /**
  * Opener hints written for each persona (Hanna, 28 Dec 2026): the generic
- * hint did not tell a parent to raise the late-night phone use. Same shape
- * as the generic one: name the specific thing, say what it means for you,
- * ask for their side.
+ * hint did not tell a parent to raise the late-night phone use. All follow
+ * Hanna's opener (28 Dec): name the specific thing and ask for their side
+ * first; the user's own reaction waits until the other person has explained
+ * (LAPP's Perspective, later). INTERPERSONAL_COACH_FRAMEWORK coaches the
+ * same opener.
  */
 const PERSONA_OPENER_HINTS: Record<string, string> = {
   'interpersonal-friend-cancels':
-    "You go first. Name one evening that fell through, say how it felt, and ask what's been going on for her.",
+    "You go first. Name one evening that fell through and ask what's been going on for her. Your side can wait until she's explained.",
   'interpersonal-household-load':
-    'You go first. Name one task that keeps landing on you, say how it feels, and ask how they see the split.',
+    "You go first. Name one task that keeps landing on you and ask how they see the split. Your side can wait until they've explained.",
   'interpersonal-teen-phone':
-    'You go first. Bring up the late-night phone use, say why it worries you, and ask how they see it.',
+    "You go first. Bring up the late-night phone use and ask what it's like for them at night. Your worries can wait until they've explained.",
   'interpersonal-boss-workload':
-    "You go first. Name what's on your plate, say what it's costing you, and ask what could move or wait.",
+    "You go first. Name what's on your plate and ask how she sees the priorities. Your side can wait until she's explained.",
   'interpersonal-parent-comments':
-    'You go first. Name one recent comment about the kids, say how it landed, and ask what was behind it for her.',
+    "You go first. Name one recent comment about the kids and ask what was behind it for her. Your side can wait until she's explained.",
   'interpersonal-roommate-chores':
-    'You go first. Name the dishes or the trash, say how it affects you, and ask how they see it.',
+    "You go first. Name the dishes or the trash and ask how they see it. Your side can wait until they've explained.",
   'interpersonal-friend-loan':
-    "You go first. Bring up the $120 and the missed date, say what it means for you, and ask what's realistic.",
+    "You go first. Bring up the $120 and the missed date and ask what's been going on. Your side can wait until they've explained.",
   'interpersonal-group-project':
-    'You go first. Name the missing draft and what it means for Friday, and ask what they can hand over.',
+    "You go first. Name the missing draft and ask where things stand for them. Your side can wait until they've explained.",
 };
 
 /**
