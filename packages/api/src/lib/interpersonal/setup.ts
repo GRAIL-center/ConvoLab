@@ -105,10 +105,278 @@ const QUESTIONS = {
   },
 } as const;
 
+/** The questions whose options are written for each persona. */
+type PersonaQuestionId = 'reaction' | 'theirSide' | 'worry' | 'outcome';
+
+const o = (value: string, label: string): SetupOption => ({ value, label });
+
+/**
+ * Options written for each persona (Hanna, 28 Dec 2026): one shared list put
+ * "Feels unappreciated" in front of a 15-year-old and "They admit they were
+ * wrong" in front of a manager's workload. "Not sure" is added to every list,
+ * and "They admit they were wrong" to every outcome list, because the coach
+ * is set up to reframe it (coachSetupBlock). A slug without an entry (Create
+ * Your Own, tests) gets the shared lists in QUESTIONS. Each persona's
+ * DEFAULT_REACTION must be one of its reaction values.
+ */
+const PERSONA_OPTIONS: Record<string, Record<PersonaQuestionId, SetupOption[]>> = {
+  'interpersonal-friend-cancels': {
+    reaction: [
+      o('defensive', 'Gets defensive'),
+      o('withdrawn', 'Gets hurt and withdraws'),
+      o('dismissive', 'Brushes it off'),
+      o('counter_score', 'Points out times I cancelled'),
+      o('deflects', 'Changes the subject'),
+    ],
+    theirSide: [
+      o('stressed', 'Stressed or overwhelmed'),
+      o('untold', "Something she hasn't told me"),
+      o('guilty', 'Feels guilty'),
+      o('criticised', 'Feels criticised'),
+      o('unaware_hurt', "Doesn't realise it hurt me"),
+    ],
+    worry: [
+      o('defensive', "She'll get defensive"),
+      o('hurt', "She'll be hurt"),
+      o('drift', "We'll drift apart"),
+      o('needy', "I'll sound needy"),
+      o('unclear', "I won't get my point across"),
+    ],
+    outcome: [
+      o('understand', 'We understand each other better'),
+      o('plans_work', 'We make plans she can keep'),
+      o('say_feeling', 'I say clearly how it felt'),
+      o('keep_talking', 'We agree to keep talking about it'),
+    ],
+  },
+  'interpersonal-household-load': {
+    reaction: [
+      o('defensive', 'Gets defensive'),
+      o('dismissive', 'Brushes it off'),
+      o('already_does', 'Says they already do a lot'),
+      o('withdrawn', 'Gets hurt and withdraws'),
+      o('deflects', 'Changes the subject'),
+    ],
+    theirSide: [
+      o('stressed', 'Stressed or overwhelmed'),
+      o('criticised', 'Feels criticised'),
+      o('unappreciated', 'Feels unappreciated'),
+      o('unaware_tasks', "Doesn't notice what needs doing"),
+      o('thinks_fair', "Thinks it's already fair"),
+    ],
+    worry: [
+      o('fight', 'It turns into a fight'),
+      o('defensive', "They'll get defensive"),
+      o('no_change', 'Nothing changes'),
+      o('temper', "I'll lose my cool"),
+      o('unclear', "I won't get my point across"),
+    ],
+    outcome: [
+      o('one_change', 'We agree on one concrete change'),
+      o('fairer_split', 'We split things more fairly'),
+      o('understand', 'We understand each other better'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+  'interpersonal-teen-phone': {
+    reaction: [
+      o('counter_attack', 'Argues back'),
+      o('eye_roll', 'Rolls their eyes'),
+      o('unfair', "Says it's unfair"),
+      o('shuts_down', 'Shuts down and leaves'),
+      o('bargains', 'Bargains'),
+    ],
+    theirSide: [
+      o('treated_young', 'Feels treated like a little kid'),
+      o('missing_out', "Doesn't want to miss out"),
+      o('wind_down', 'Uses the phone to wind down'),
+      o('unfair_vs_friends', "Says friends don't have limits"),
+      o('criticised', 'Feels criticised'),
+      o('no_problem', "Doesn't see a problem"),
+    ],
+    worry: [
+      o('fight', 'It turns into a fight'),
+      o('shut_out', "They'll shut me out"),
+      o('ignore_rule', "They'll agree, then ignore it"),
+      o('temper', "I'll lose my cool"),
+      o('controlling', "I'll come across as controlling"),
+    ],
+    outcome: [
+      o('limit_together', 'We agree on a limit together'),
+      o('understand_why', 'They see why it matters to me'),
+      o('trial_week', 'We try a week, then check in'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+  'interpersonal-boss-workload': {
+    reaction: [
+      o('dismissive', 'Brushes it off'),
+      o('everyone_stretched', 'Says everyone is stretched'),
+      o('agrees_no_change', 'Agrees, but nothing changes'),
+      o('defensive', 'Gets defensive'),
+      o('deflects', 'Changes the subject'),
+    ],
+    theirSide: [
+      o('pressure_above', 'Under pressure from above'),
+      o('unaware_load', "Doesn't see how much I carry"),
+      o('thinks_coping', 'Thinks I can handle it'),
+      o('deadline', 'Worried about the deadline'),
+      o('no_problem', "Doesn't see a problem"),
+    ],
+    worry: [
+      o('cant_cope', "She'll think I can't cope"),
+      o('standing', 'It hurts how she sees me'),
+      o('brushed_off', "She'll brush it off"),
+      o('emotional', "I'll get emotional"),
+      o('unclear', "I won't get my point across"),
+    ],
+    outcome: [
+      o('off_plate', 'Something comes off my plate'),
+      o('priorities', 'We agree on what comes first'),
+      o('deadline_works', 'We set a deadline that works'),
+      o('understands_load', 'She understands my workload'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+  'interpersonal-parent-comments': {
+    reaction: [
+      o('withdrawn', 'Gets hurt and withdraws'),
+      o('only_helping', 'Says she was only trying to help'),
+      o('defensive', 'Gets defensive'),
+      o('dismissive', 'Brushes it off'),
+      o('how_raised', 'Brings up how she raised me'),
+    ],
+    theirSide: [
+      o('wants_help', 'Wants to help'),
+      o('worried_kids', 'Worried about the grandkids'),
+      o('needed', 'Wants to feel needed'),
+      o('criticised', 'Feels criticised'),
+      o('different_ways', 'Raised kids differently'),
+      o('no_problem', "Doesn't see a problem"),
+    ],
+    worry: [
+      o('hurt', "She'll be hurt"),
+      o('fight', 'It turns into a fight'),
+      o('grandkids_bond', 'It hurts her bond with the kids'),
+      o('temper', "I'll lose my cool"),
+      o('no_change', 'Nothing changes'),
+    ],
+    outcome: [
+      o('asks_first', 'She asks before giving advice'),
+      o('my_call', "She accepts it's my call"),
+      o('understand', 'We understand each other better'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+  'interpersonal-roommate-chores': {
+    reaction: [
+      o('deflects', 'Changes the subject'),
+      o('dismissive', 'Brushes it off'),
+      o('busy', "Says they're busy"),
+      o('defensive', 'Gets defensive'),
+      o('counter_score', "Points to things I don't do"),
+    ],
+    theirSide: [
+      o('stressed', 'Busy or stressed'),
+      o('unaware_mess', "Doesn't notice the mess"),
+      o('thinks_fair', "Thinks it's already fair"),
+      o('criticised', 'Feels criticised'),
+      o('standards', 'Has different standards'),
+    ],
+    worry: [
+      o('awkward_home', 'It gets awkward at home'),
+      o('brushed_off', "They'll brush it off"),
+      o('fight', 'It turns into a fight'),
+      o('no_change', 'Nothing changes'),
+      o('temper', "I'll lose my cool"),
+    ],
+    outcome: [
+      o('who_does_what', 'We agree who does what'),
+      o('trial_week', 'We try a plan for a week'),
+      o('understand', 'We understand each other better'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+  'interpersonal-friend-loan': {
+    reaction: [
+      o('defensive', 'Gets defensive'),
+      o('quiet', 'Gets embarrassed and goes quiet'),
+      o('excuses', 'Makes excuses'),
+      o('dismissive', 'Brushes it off'),
+      o('deflects', 'Changes the subject'),
+    ],
+    theirSide: [
+      o('short_money', 'Short on money'),
+      o('embarrassed', 'Embarrassed'),
+      o('judged', 'Worried I think less of them'),
+      o('forgot', 'Forgot'),
+      o('not_urgent', "Doesn't see it as urgent"),
+    ],
+    worry: [
+      o('friendship', 'It hurts the friendship'),
+      o('money_lost', "I won't get the money back"),
+      o('petty', "I'll seem petty"),
+      o('defensive', "They'll get defensive"),
+      o('unclear', "I won't get my point across"),
+    ],
+    outcome: [
+      o('repay_plan', 'We agree on a repayment plan'),
+      o('some_back', 'I get some of it back soon'),
+      o('stay_friends', 'We stay friends'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+  'interpersonal-group-project': {
+    reaction: [
+      o('defensive', 'Gets defensive'),
+      o('did_work', 'Says they did do work'),
+      o('excuses', 'Makes excuses'),
+      o('quiet', 'Goes quiet'),
+      o('overpromises', 'Promises more than they can do'),
+    ],
+    theirSide: [
+      o('behind', 'Behind and embarrassed'),
+      o('other_classes', 'Overwhelmed with other classes'),
+      o('accused', 'Feels accused'),
+      o('notes_count', 'Thinks the notes were enough'),
+      o('no_risk', "Doesn't see the risk"),
+    ],
+    worry: [
+      o('presentation', 'The presentation suffers'),
+      o('fight', 'It turns into a fight'),
+      o('not_deliver', "They'll promise and not deliver"),
+      o('do_it_all', "I'll end up doing it all"),
+      o('unclear', "I won't get my point across"),
+    ],
+    outcome: [
+      o('handoff', 'A clear handoff with dates'),
+      o('who_does_what', 'The group knows who does what'),
+      o('understand', 'We understand each other better'),
+      o('say_need', 'I say clearly what I need'),
+    ],
+  },
+};
+
+const NOT_SURE = o('unsure', 'Not sure');
+const ADMIT_WRONG = o('admit_wrong', 'They admit they were wrong');
+
+/** The options one persona sees for a question, before "Something else". */
+function personaOptions(id: SetupQuestionId, slug: string | null | undefined): SetupOption[] {
+  const own = PERSONA_OPTIONS[slug ?? '']?.[id as PersonaQuestionId];
+  if (!own) return [...QUESTIONS[id].options];
+  return [...own, ...(id === 'outcome' ? [ADMIT_WRONG] : []), NOT_SURE];
+}
+
 export type SetupQuestionId = keyof typeof QUESTIONS;
 export type PersonaSetup = { [K in SetupQuestionId]: string } & {
   /** The user's own words for questions answered with OTHER. */
   other?: Partial<Record<SetupQuestionId, string>>;
+  /**
+   * The label of each chosen option, as that persona's list words it. Setups
+   * saved before per-persona options (28 Dec 2026) have none and fall back
+   * to the shared labels.
+   */
+  labels?: Partial<Record<SetupQuestionId, string>>;
 };
 
 export const SETUP_QUESTION_IDS = Object.keys(QUESTIONS) as SetupQuestionId[];
@@ -141,7 +409,7 @@ export function setupQuestions(slug: string | null | undefined): SetupQuestion[]
     label: QUESTIONS[id].label,
     ...('hint' in QUESTIONS[id] ? { hint: (QUESTIONS[id] as { hint: string }).hint } : {}),
     options: [
-      ...QUESTIONS[id].options,
+      ...personaOptions(id, slug),
       ...(OPEN_QUESTIONS.has(id) ? [{ value: OTHER, label: 'Something else…' }] : []),
     ],
     defaultValue:
@@ -155,6 +423,7 @@ export function parseSetup(answers: unknown, slug: string | null | undefined): P
   const input = (answers && typeof answers === 'object' ? answers : {}) as Record<string, unknown>;
   const setup = {} as PersonaSetup;
   const other: Partial<Record<SetupQuestionId, string>> = {};
+  const labels: Partial<Record<SetupQuestionId, string>> = {};
   for (const question of setupQuestions(slug)) {
     const value = input[question.id];
     if (value === OTHER && question.allowOther) {
@@ -172,8 +441,11 @@ export function parseSetup(answers: unknown, slug: string | null | undefined): P
     setup[question.id] = question.options.some((o) => o.value === value && o.value !== OTHER)
       ? (value as string)
       : question.defaultValue;
+    const chosen = question.options.find((o) => o.value === setup[question.id]);
+    if (chosen) labels[question.id] = chosen.label;
   }
   if (Object.keys(other).length > 0) setup.other = other;
+  setup.labels = labels;
   return setup;
 }
 
@@ -181,7 +453,7 @@ export function parseSetup(answers: unknown, slug: string | null | undefined): P
 export function answerText(setup: PersonaSetup, id: SetupQuestionId): string {
   const value = setup[id];
   if (value === OTHER) return `"${setup.other?.[id] ?? ''}" (in the user's own words)`;
-  return QUESTIONS[id].options.find((o) => o.value === value)?.label ?? value;
+  return label(setup, id);
 }
 
 /** Everything the user wrote into the dropdown questions, to safety-check. */
@@ -191,8 +463,15 @@ export function setupOwnWords(setup: PersonaSetup): { id: SetupQuestionId; text:
     .map(([id, text]) => ({ id: id as SetupQuestionId, text: text as string }));
 }
 
-const label = (id: SetupQuestionId, value: string) =>
-  QUESTIONS[id].options.find((o) => o.value === value)?.label ?? value;
+/** The chosen option's label: as the persona's list words it, else the shared label. */
+function label(setup: PersonaSetup, id: SetupQuestionId): string {
+  const value = setup[id];
+  return (
+    setup.labels?.[id] ??
+    (QUESTIONS[id].options as readonly SetupOption[]).find((opt) => opt.value === value)?.label ??
+    value
+  );
+}
 
 /** True when the other person raises the topic: the partner speaks first. */
 export function partnerStarts(setup: PersonaSetup | null | undefined): boolean {
@@ -220,7 +499,7 @@ export function partnerSetupBlock(setup: PersonaSetup): string {
     );
   } else if (setup.reaction !== 'unsure') {
     lines.push(
-      `The user expects you to react like this: "${label('reaction', setup.reaction).toLowerCase()}". That is their view and may be unfair. Show it clearly in your first replies, in the way that fits who you are, and ease off only as the user earns it under the rules above; stay the person described above.`
+      `The user expects you to react like this: "${label(setup, 'reaction').toLowerCase()}". That is their view and may be unfair. Show it clearly in your first replies, in the way that fits who you are, and ease off only as the user earns it under the rules above; stay the person described above.`
     );
   }
   return lines.join('\n');
@@ -234,7 +513,7 @@ export function coachSetupBlock(setup: PersonaSetup): string {
       ? "The other person brings this up first, so there is no opener to coach: coach the user's replies with LAPP from turn 1."
       : 'The user brings this up, so turn 1 is their opener.'
   );
-  lines.push(`Talked about before: ${label('history', setup.history)}.`);
+  lines.push(`Talked about before: ${label(setup, 'history')}.`);
   if (setup.history === 'recurring') {
     lines.push(
       'It is a recurring argument: help the user raise it without re-fighting old rounds (no "last time you...", no keeping score).'
@@ -261,7 +540,7 @@ export function coachSetupBlock(setup: PersonaSetup): string {
     );
   } else if (setup.outcome !== 'unsure') {
     lines.push(
-      `What a good outcome looks like to the user: ${label('outcome', setup.outcome)}. Steer toward it when it helps.`
+      `What a good outcome looks like to the user: ${label(setup, 'outcome')}. Steer toward it when it helps.`
     );
   }
   if (setupOwnWords(setup).length > 0) {
