@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { LappScore, Message } from '../../hooks/useConversationSocket';
 import { MessageBubble } from './MessageBubble';
 
@@ -8,6 +9,10 @@ interface MessageListProps {
   partnerName?: string;
   lappScores?: Map<string, LappScore>;
   showTone?: boolean;
+  /** Rendered once, directly under the partner's first message with text. */
+  afterPartnerOpener?: ReactNode;
+  /** Fade the opening partner bubble while the intro callout is the focus. */
+  dimPartnerOpener?: boolean;
 }
 
 export function MessageList({
@@ -15,6 +20,8 @@ export function MessageList({
   partnerName,
   lappScores,
   showTone = true,
+  afterPartnerOpener,
+  dimPartnerOpener = false,
 }: MessageListProps) {
   // No scrolling here: the conversation page scrolls its message pane, and
   // only that pane (B36). scrollIntoView from here also moved the page.
@@ -42,13 +49,25 @@ export function MessageList({
           showTone && message.role === 'user' && lappScores
             ? (lappScores.get(String(message.id))?.tone ?? null)
             : null;
+        const isFirstPartner =
+          message.role === 'partner' &&
+          message.content.trim().length > 0 &&
+          messages.findIndex(
+            (candidate) => candidate.role === 'partner' && candidate.content.trim().length > 0
+          ) === index;
         return (
-          <MessageBubble
-            key={message.id !== -1 ? message.id : `streaming-${index}`}
-            message={message}
-            partnerName={partnerName}
-            tone={tone}
-          />
+          <div key={message.id !== -1 ? message.id : `streaming-${index}`}>
+            <div
+              className={
+                dimPartnerOpener && isFirstPartner
+                  ? 'pointer-events-none opacity-20 transition-opacity duration-1000 ease-out'
+                  : 'opacity-100 transition-opacity duration-1000 ease-out'
+              }
+            >
+              <MessageBubble message={message} partnerName={partnerName} tone={tone} />
+            </div>
+            {isFirstPartner ? afterPartnerOpener : null}
+          </div>
         );
       })}
     </div>
