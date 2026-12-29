@@ -1,5 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import {
+  connectAuthEmulator,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth';
+import { isNativeApp } from './authToken';
 
 const emulatorHost = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST?.trim();
 const projectId =
@@ -26,7 +32,14 @@ export const firebaseAuth = (() => {
   const app = getApps().some((candidate) => candidate.name === name)
     ? getApp(name)
     : initializeApp(config, name);
-  const auth = getAuth(app);
+  // Inside the installed app, getAuth()'s default setup never settles in the
+  // web view: the account was created but createUserWithEmailAndPassword did
+  // not resolve, so "Create account" sat on "Please wait…" for good (iPhone
+  // simulator, 29 Dec 2026). Firebase's setup for app wrappers is
+  // initializeAuth with an explicit persistence. The website keeps getAuth().
+  const auth = isNativeApp()
+    ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+    : getAuth(app);
   if (emulatorHost) {
     const url = emulatorHost.includes('://') ? emulatorHost : `http://${emulatorHost}`;
     connectAuthEmulator(auth, url, { disableWarnings: true });

@@ -280,12 +280,24 @@ export default function LoginPage() {
         : 'Sign in';
 
   return (
-    <main className="min-h-screen bg-[#f7faf9] px-4 py-12 text-[#1a1916] dark:bg-[#11110f] dark:text-[#f2efe7]">
+    // Top and bottom insets keep Back and the logo clear of the iPhone status
+    // bar and home bar inside the app; both are 0 in a browser.
+    <main className="min-h-screen bg-[#f7faf9] px-4 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[calc(1.75rem+env(safe-area-inset-top))] text-[#1a1916] dark:bg-[#11110f] dark:text-[#f2efe7] sm:pt-[calc(3rem+env(safe-area-inset-top))]">
       <div className="mx-auto w-full max-w-md">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2">
-          <img src="/convolab-logo.svg" alt="" className="h-6 w-6" />
-          <span className="font-semibold tracking-[-0.02em]">ConvoLab</span>
-        </Link>
+        {/* The app has no browser Back button, so the page needs its own way out. */}
+        <div className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            className="justify-self-start text-sm text-[#7a756c] transition hover:text-[#1a1916] dark:text-[#a6a195] dark:hover:text-[#f2efe7]"
+          >
+            Back
+          </button>
+          <Link to="/" className="flex items-center justify-center gap-2">
+            <img src="/convolab-logo.svg" alt="" className="h-6 w-6" />
+            <span className="font-semibold tracking-[-0.02em]">ConvoLab</span>
+          </Link>
+        </div>
 
         <section className="rounded-2xl border border-black/10 bg-white p-7 shadow-sm dark:border-white/10 dark:bg-[#20201d] sm:p-9">
           <h1 className="text-center font-[Newsreader,Georgia,serif] text-3xl font-medium">
@@ -337,7 +349,7 @@ export default function LoginPage() {
                       autoComplete="name"
                       value={name}
                       onChange={(event) => setName(event.target.value)}
-                      className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
+                      className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-base outline-none focus:border-[#328278] dark:border-white/15"
                     />
                   </div>
                 )}
@@ -352,7 +364,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     required
-                    className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
+                    className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-base outline-none focus:border-[#328278] dark:border-white/15"
                   />
                 </div>
                 {mode !== 'reset' && (
@@ -376,7 +388,7 @@ export default function LoginPage() {
                             !passwordRequirements.hasLowercase
                           : undefined
                       }
-                      className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#328278] dark:border-white/15"
+                      className="w-full rounded-xl border border-black/15 bg-transparent px-4 py-3 text-base outline-none focus:border-[#328278] dark:border-white/15"
                     />
                     {mode === 'signup' && (
                       <p
