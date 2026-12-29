@@ -20,16 +20,22 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-12-29: the line under the partner's name reads "Topic: ..." (code; NOT YET LIVE)
+## 2026-12-29 20:36: same deploy also carried app fixes, in-app email sign-in and security headers (code)
+
+- **What.** The deploy of main c60add0 also brought PR #350 (seven fixes from Android tester feedback), PR #306 (email sign-in screen for the phone app; hidden on the website because the Firebase settings are not in the build) and PR #292 (security headers on every response, with the content policy in report-only mode; safer link handling in chat messages and the site banner).
+- **Study relevance.** Two of the #350 changes are visible in study sessions: the tone label next to a participant's message now appears only when the scorer's label arrives (the earlier keyword guess, which could show "Neutral" and then change, is gone), and the intro text no longer fades while the participant types their first message. Nothing in #306 or #292 changes what a participant sees.
+- **Live.** Revision `convolab-api-00178-sch`, from about 2026-12-29 20:36 UTC (29 Dec, 3:36 pm ET).
+
+## 2026-12-29 20:36: the line under the partner's name reads "Topic: ..." (code)
 
 - **Why.** Hanna, 29 Dec, testing the pilot flow: the header showed ": iran war" under "Megan Johnson" (bug B58).
 - **What changed.** In study sessions the small line under the partner's name now reads "Topic: iran war" (or "Topic: Housing" for a fixed topic). App only, `packages/app/src/lib/headerSubtitle.ts`.
 - **What did not change.** No prompt, no server code. The line is still hidden on phone-width screens.
 - **Expected effect.** None on behaviour; the topic is labelled.
-- **Live.** Not yet. Fill in the revision and time when it is deployed.
+- **Live.** Revision `convolab-api-00178-sch` (main c60add0), 100% traffic from about 2026-12-29 20:36 UTC (29 Dec, 3:36 pm ET). The startup reconcile logged `reference_seed_unchanged`. The new page script was confirmed on the live site. No conversation was open at the deploy (last one closed 20:10 UTC), and no test session was created on the live site for it.
 - **Sessions affected.** All study sessions opened after the deploy, both arms.
 
-## 2026-12-29: coach reads the whole conversation before choosing its advice (code; NOT YET LIVE)
+## 2026-12-29 20:36: coach reads the whole conversation before choosing its advice (code)
 
 - **Why.** Hanna, 29 Dec, testing the pilot flow (own topic: climate change, treatment arm, session `PQmPwEfccmPlcq2Irw3V`). She had asked to share and shared her view with "I feel really disappointed that the U.S. has pulled out of the Paris accord"; the partner agreed and built on it. The coach then (1) told her to "use 'I' statements more consistently", giving almost her own sentence as the example, and (2) asked "What should I try next?", answered "Try acknowledging what Mark Johnson just said and the feelings he expressed". Issue #353. The speaker labels were right; the coach chose the next step of its framework from the latest message, with the earlier turns handed over as "context only".
 - **What changed** (PR #354). Four rules are added to the coach's instructions at run time, for the automatic tips and for side answers alike (`COACH_ARC_INSTRUCTIONS` in `packages/api/src/lib/exchangePrompts.ts`):
@@ -41,9 +47,9 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 - **What did not change.** No scenario prompt text (nothing is reseeded; `reference_seed_unchanged` expected), the partner, the live scorer, the registered outcome scorer, timing rules.
 - **Trial before deploy.** The same session replayed on the live coach model (`gemini-2.5-flash` on Vertex), old against new instructions. "What should I try next?": old 6 of 6 said to acknowledge; new 0 of 6, all name the agreement and suggest a question or a personal story. Tip on the "I feel really disappointed" message: old 3 of 6 wrong (two asked for I-statements, one said she had not acknowledged); new 1 of 8 still asked for an I-statement. Two checks that acknowledging is still coached when it should be (user says "that is just a fact"; partner turns defensive): still coached, 8 of 8 and 6 of 6.
 - **Expected effect.** Treatment arm only. Later in a conversation, and whenever the partner agrees, the coach's advice moves on to going deeper where it used to return to Listen and Acknowledge. Early turns and tense moments are coached as before. Because the rules are added at run time and not stamped into the session, they also reach conversations that are open at the moment of deploy.
-- **Live.** Not yet. Fill in the revision and time when it is deployed.
+- **Live.** Revision `convolab-api-00178-sch` (main c60add0), 100% traffic from about 2026-12-29 20:36 UTC (29 Dec, 3:36 pm ET). The startup reconcile logged `reference_seed_unchanged`. The new page script was confirmed on the live site. No conversation was open at the deploy (last one closed 20:10 UTC), and no test session was created on the live site for it.
 - **Sessions affected.** All treatment-arm sessions from the deploy on, study and general app alike.
-## 2026-12-29: partner-opens sessions start with a "Meet your partner" step (code; NOT YET LIVE)
+## 2026-12-29 20:36: partner-opens sessions start with a "Meet your partner" step (code)
 
 - **Why.** In the partner-opens variant a participant landed on a screen where the partner had already spoken, with nothing saying who they were talking to. Kiki built a short introduction step for this (PR #293, issue #290); this entry is for the part of that work taken into the pilot.
 - **What changed.** Partner-opens study sessions only (`studyPartnerOpens` true):
@@ -52,7 +58,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
   - Pressing Continue is remembered for that browser tab, so a reload does not show the step again.
 - **What did not change.** No prompt, no server code, no opener text, no timing rule. Sessions where the participant writes first (the default when the link has no `partnerOpens=1`) look exactly as before. The general app is unaffected.
 - **Expected effect.** One extra click before the first reply. **Time spent on the Meet card counts toward the 8-minute minimum**, because the conversation clock starts on the server when the conversation page first connects, not when they press Continue.
-- **Live.** Not yet. Fill in the revision and time when it is deployed.
+- **Live.** Revision `convolab-api-00178-sch` (main c60add0), 100% traffic from about 2026-12-29 20:36 UTC (29 Dec, 3:36 pm ET). The startup reconcile logged `reference_seed_unchanged`. The new page script was confirmed on the live site. No conversation was open at the deploy (last one closed 20:10 UTC), and no test session was created on the live site for it.
 - **Sessions affected.** Partner-opens study sessions opened after the deploy.
 
 ## 2026-12-29 13:39: one server instance stays running, so the first page load is not slow (setting)
@@ -1174,6 +1180,16 @@ The 12 earlier sessions span 2026-08-14 to 2026-08-24 and include several with
 Recorded here because they change what participants see, but they are not in
 git.
 
+- **2026-12-29, published about 18:47 UTC (1:47 pm ET)**: the pre-survey's End
+  of Survey redirect now sends participants to `https://convolab.us/pilot` and
+  adds `partnerOpens=1`. Changed by Hanna. Before this, the link went to the raw
+  `run.app` address and carried no `partnerOpens`, so every study session ran
+  participant-writes-first (the code default). From this change on, the partner
+  opens with the fixed opener. The redirect lives in the Survey Flow's own End
+  of Survey element, which overrides the End of Survey setting in the survey
+  builder; an earlier edit to the builder setting alone had no effect. First
+  session with the opener: 19:15 UTC. Sessions record the variant in
+  `studyPartnerOpens`.
 - **2026-08-24** — the open-ended `app_experience` question was displaying for
   one topic only, having been nested under a per-topic display logic. Fixed by
   Hanna. All 4 genuine post-survey responses before this date have it empty.
