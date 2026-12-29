@@ -20,6 +20,21 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29: coach reads the whole conversation before choosing its advice (code; NOT YET LIVE)
+
+- **Why.** Hanna, 29 Dec, testing the pilot flow (own topic: climate change, treatment arm, session `PQmPwEfccmPlcq2Irw3V`). She had asked to share and shared her view with "I feel really disappointed that the U.S. has pulled out of the Paris accord"; the partner agreed and built on it. The coach then (1) told her to "use 'I' statements more consistently", giving almost her own sentence as the example, and (2) asked "What should I try next?", answered "Try acknowledging what Mark Johnson just said and the feelings he expressed". Issue #353. The speaker labels were right; the coach chose the next step of its framework from the latest message, with the earlier turns handed over as "context only".
+- **What changed** (PR #354). Four rules are added to the coach's instructions at run time, for the automatic tips and for side answers alike (`COACH_ARC_INSTRUCTIONS` in `packages/api/src/lib/exchangePrompts.ts`):
+  - read the whole conversation and work out where the user is in it;
+  - do not send the user back to a step just completed, suggest a way to take the conversation further;
+  - when the partner is agreeing or building on the user's point, do not suggest acknowledging or reflecting back: say they agree and suggest one new move (a question about what the partner would want to see, what experience is behind the view, where they might differ, or a personal story). A fresh acknowledgement only when the partner raises something new, gets defensive or repeats their point;
+  - check whether the user's message already does the thing before suggesting it ("I feel", "I think", "I worry", "I wonder" are already I-statements), never give the user's own words back as the example, do not repeat an earlier tip.
+  - The heading over the earlier turns in the tip prompt no longer says "context only" for the coach. The scorer's prompt is unchanged.
+- **What did not change.** No scenario prompt text (nothing is reseeded; `reference_seed_unchanged` expected), the partner, the live scorer, the registered outcome scorer, timing rules.
+- **Trial before deploy.** The same session replayed on the live coach model (`gemini-2.5-flash` on Vertex), old against new instructions. "What should I try next?": old 6 of 6 said to acknowledge; new 0 of 6, all name the agreement and suggest a question or a personal story. Tip on the "I feel really disappointed" message: old 3 of 6 wrong (two asked for I-statements, one said she had not acknowledged); new 1 of 8 still asked for an I-statement. Two checks that acknowledging is still coached when it should be (user says "that is just a fact"; partner turns defensive): still coached, 8 of 8 and 6 of 6.
+- **Expected effect.** Treatment arm only. Later in a conversation, and whenever the partner agrees, the coach's advice moves on to going deeper where it used to return to Listen and Acknowledge. Early turns and tense moments are coached as before. Because the rules are added at run time and not stamped into the session, they also reach conversations that are open at the moment of deploy.
+- **Live.** Not yet. Fill in the revision and time when it is deployed.
+- **Sessions affected.** All treatment-arm sessions from the deploy on, study and general app alike.
+
 ## 2026-12-29 13:39: one server instance stays running, so the first page load is not slow (setting)
 
 - **Why.** Hanna, 29 Dec, 7:53 am ET on her iPhone: "Loading partners..." hung for several seconds. The logs showed the request at 12:53:50 UTC took 5.9 seconds because no server instance was running and one had to start; the next request took 0.15 seconds. The service had no minimum instance count, so it shut down whenever nobody had used it for a while.
