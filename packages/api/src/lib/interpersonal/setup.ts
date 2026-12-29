@@ -115,7 +115,8 @@ const o = (value: string, label: string): SetupOption => ({ value, label });
  * "Feels unappreciated" in front of a 15-year-old and "They admit they were
  * wrong" in front of a manager's workload. "Not sure" is added to every list,
  * and "They admit they were wrong" to every outcome list, because the coach
- * is set up to reframe it (coachSetupBlock). A slug without an entry (Create
+ * is set up to reframe it (coachSetupBlock); a persona in HOPED_FOR_OUTCOME
+ * gets its own wording of that hope instead. A slug without an entry (Create
  * Your Own, tests) gets the shared lists in QUESTIONS. Each persona's
  * DEFAULT_REACTION must be one of its reaction values.
  */
@@ -359,12 +360,23 @@ const PERSONA_OPTIONS: Record<string, Record<PersonaQuestionId, SetupOption[]>> 
 
 const NOT_SURE = o('unsure', 'Not sure');
 const ADMIT_WRONG = o('admit_wrong', 'They admit they were wrong');
+const APOLOGIZE_REPAY = o('apologize_repay', 'They realize they forgot, apologize and pay it back');
+
+/**
+ * The outcome that depends on the other person. Usually "They admit they were
+ * wrong"; with a loan nobody was wrong, the friend forgot or is embarrassed
+ * (Hanna, 28 Dec 2026).
+ */
+const HOPED_FOR_OUTCOME: Record<string, SetupOption> = {
+  'interpersonal-friend-loan': APOLOGIZE_REPAY,
+};
 
 /** The options one persona sees for a question, before "Something else". */
 function personaOptions(id: SetupQuestionId, slug: string | null | undefined): SetupOption[] {
   const own = PERSONA_OPTIONS[slug ?? '']?.[id as PersonaQuestionId];
   if (!own) return [...QUESTIONS[id].options];
-  return [...own, ...(id === 'outcome' ? [ADMIT_WRONG] : []), NOT_SURE];
+  const hopedFor = HOPED_FOR_OUTCOME[slug ?? ''] ?? ADMIT_WRONG;
+  return [...own, ...(id === 'outcome' ? [hopedFor] : []), NOT_SURE];
 }
 
 export type SetupQuestionId = keyof typeof QUESTIONS;
@@ -533,6 +545,10 @@ export function coachSetupBlock(setup: PersonaSetup): string {
   if (setup.outcome === 'admit_wrong') {
     lines.push(
       "The user hopes they will admit they were wrong. That is rarely in the user's control: early on, gently suggest a goal they can reach, such as being understood or agreeing one change."
+    );
+  } else if (setup.outcome === APOLOGIZE_REPAY.value) {
+    lines.push(
+      'The user hopes they will realize they forgot, apologize and pay it back. The apology is theirs to give. What the user can reach is saying clearly what they need and agreeing how and when the money comes back: steer toward that, and point it out if an apology does come.'
     );
   } else if (setup.outcome === OTHER) {
     lines.push(
