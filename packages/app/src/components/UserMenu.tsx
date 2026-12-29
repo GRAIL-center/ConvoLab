@@ -7,6 +7,7 @@ import { useTRPC } from '../api/trpc';
 import { apiUrl } from '../lib/apiUrl';
 import { clearAuthToken, nativeAuthHeaders } from '../lib/authToken';
 import { firebaseAuth } from '../lib/firebase';
+import { forgetLastConversation } from '../lib/lastConversation';
 
 export function UserMenu() {
   const [isOpen, setIsOpen] = useState(false);
@@ -31,6 +32,7 @@ export function UserMenu() {
         // clear the local Firebase client state too before leaving the page.
         if (firebaseAuth) await signOut(firebaseAuth).catch(() => undefined);
         clearAuthToken();
+        forgetLastConversation();
         window.location.assign('/');
       },
     })
@@ -65,6 +67,7 @@ export function UserMenu() {
       if (!response.ok) throw new Error(`Logout failed with status ${response.status}`);
       if (firebaseAuth) await signOut(firebaseAuth).catch(() => undefined);
       clearAuthToken();
+      forgetLastConversation();
       setIsOpen(false);
       setShowLogoutConfirm(false);
       refetch();

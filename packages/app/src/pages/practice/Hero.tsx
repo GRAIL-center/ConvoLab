@@ -9,7 +9,13 @@ function lerp(from: number, to: number, t: number) {
   return from + (to - from) * t;
 }
 
-export function Hero({ onChoosePartner }: { onChoosePartner: () => void }) {
+type HeroProps = {
+  onChoosePartner: () => void;
+  /** The conversation this device was last in, if any: offered as a way back (B53). */
+  resume?: { partnerName: string; onResume: () => void } | null;
+};
+
+export function Hero({ onChoosePartner, resume }: HeroProps) {
   const { ref, progress } = useScrollProgress<HTMLElement>();
   const [entered, setEntered] = useState(false);
 
@@ -63,6 +69,17 @@ export function Hero({ onChoosePartner }: { onChoosePartner: () => void }) {
             <button type="button" onClick={onChoosePartner} className={primaryButton}>
               {placeholderCopy.ctaLabel}
             </button>
+            {resume ? (
+              <button
+                type="button"
+                onClick={resume.onResume}
+                className={`text-[0.95rem] font-medium underline underline-offset-4 ${textLink}`}
+              >
+                {resume.partnerName
+                  ? `Continue your conversation with ${resume.partnerName}`
+                  : 'Continue your last conversation'}
+              </button>
+            ) : null}
             <p className={`${serif} text-[1.02rem] italic ${muted}`}>
               {placeholderCopy.purdueLine}
             </p>

@@ -20,6 +20,56 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29 12:01: a coach side answer no longer shows twice after a reconnect (code)
+
+- **Why.** Hanna, 28 Dec, testing on her iPhone: in the Coach tab, the answer to a side question to the coach appeared twice (bug B50, issue #345). The logs showed one answer generated at 02:12:58 UTC, the connection closing at 02:14:44 and reopening at 02:16:15.
+- **What changed** (PR #346). When the connection reopens, the server resends the side questions and answers of the conversation. The page used to add them to what it already showed; it now skips the ones already on screen. The change is in `packages/app/src/hooks/useConversationSocket.ts` and the new `asideHistory.ts`, and it applies to every conversation, study sessions included.
+- **What did not change.** No prompt, no server code, nothing stored. The coach never produced the answer twice; only the display repeated it. The startup reconcile logged `reference_seed_unchanged`.
+- **Expected effect.** A participant who asks the coach a side question and whose connection then drops and returns (a phone going to sleep, a network change) sees each side answer once. Before this, they could see it twice. Transcripts and scores are unaffected.
+- **Live.** Revision `convolab-api-00176-6zl` (main 6c018b7), 100% traffic from about 2026-12-29 12:01 UTC (29 Dec, 7:01 am ET). No test sessions were created on the live site for this deploy.
+- **Sessions affected.** All sessions opened or reloaded from 12:01 UTC on 29 Dec, study and general app alike, and only those that use the coach side question and then reconnect. Earlier sessions may have shown a repeated side answer on screen; their stored data has it once.
+
+## 2026-12-29 02:00: Jamie (loan) gets "They realize they forgot, apologize and pay it back" as a good outcome (code)
+
+- **Why.** Hanna, 28 Dec, testing on her iPhone: for the friend with the loan, "They admit they were wrong" does not fit. Nobody was wrong; the friend forgot or is embarrassed.
+- **What changed** (PR #344), the general-app Jamie persona only:
+  - In "Before you start", the list under "What would a good outcome be?" ends with "They realize they forgot, apologize and pay it back" in place of "They admit they were wrong".
+  - When a user picks it, the coach is told that the apology is the friend's to give, and to steer toward what the user can reach: saying clearly what they need and agreeing how and when the money comes back.
+- **What did not change.** The other seven personas keep "They admit they were wrong". Study and pilot scenarios: no prompt changed (`partnerPromptFrozen.safe.test.ts`), and the startup reconcile logged `reference_seed_unchanged`. This code does not run for sessions with a `studySource`.
+- **Expected effect.** None on study sessions. General-app sessions with Jamie see the new option.
+- **Live.** Revision `convolab-api-00175-7t6` (main 812c9e7), 100% traffic from 2026-12-29 01:59:56 UTC (28 Dec, 8:59 pm ET). The revision was created at 01:58 UTC but received no traffic until then, because the earlier rollback and restore had pinned traffic to a named revision; traffic now follows the latest revision again. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** General-app Jamie sessions set up from 02:00 UTC on. No study session.
+
+## 2026-12-29 01:02: "Connecting..." stays until the conversation is ready (code)
+
+- **Why.** Hanna, 28 Dec: after sign-in, starting a persona conversation showed an empty conversation page ("Partner is ready when you are.") for an instant and then jumped to "Before you start" (bug B49, issue #339).
+- **What changed** (PR #340). The conversation page keeps its "Connecting..." screen until the server's first message has arrived, which is what tells the page who the partner is. Before, it left that screen as soon as the connection opened, one network round trip earlier, and drew an empty conversation with the placeholder name "Partner" in between. This is one condition in `packages/app/src/pages/Conversation.tsx` and it applies to every conversation, study sessions included.
+- **What did not change.** No prompt, no server code, no timing rule. The startup reconcile logged `reference_seed_unchanged`. The same deploy carries PR #338, which only configures the iPhone app (keyboard) and does not run on the website.
+- **Expected effect.** At the start of a conversation, a participant sees "Connecting..." for a fraction of a second longer and no longer sees a brief empty page with the name "Partner". Nothing else differs. Reconnects during a conversation are unaffected.
+- **Live.** Revision `convolab-api-00174-9r8` (main a4988ac), 100% traffic from about 2026-12-29 01:02 UTC (28 Dec, 8:02 pm ET). The new condition was confirmed in the live page script. No test sessions were created on the live site for this deploy. Traffic went back to `convolab-api-00173-grs` for about a minute and a half (01:27:54 to 01:29:17 UTC) when a rollback command was run and then reversed; the logs show no conversation activity in that window.
+- **Sessions affected.** All sessions opened from 01:02 UTC on 29 Dec, study and general app alike, in the first moment of loading only.
+
+## 2026-12-28 20:05: persona setup options and openers tailored per persona (code and prompts)
+
+- **Why.** Hanna, 28 Dec, testing on her iPhone: the "Before you start" answers were one shared list (a 15-year-old could be "Feels unappreciated"), and the opener hint was the same for every persona. She also asked that openers ask about the other person's side first and save the user's own reaction for later.
+- **What changed** (PRs #336 and #337), general-app persona sessions only:
+  - Each of the eight personas has its own options for how the other person reacts, what is going on for them, what worries the user, and a good outcome.
+  - Each persona has its own "You go first" hint: name the specific thing and ask about their side; "your side can wait until they've explained".
+  - The coach's turn-1 checklist now looks for that opener (a curious question, the user's reaction held back) instead of "I felt...". The shared partner rule softens on a specific moment plus real curiosity. The Maya, Alex and Mom coach notes match.
+- **What did not change.** Study and pilot scenarios: the assembled partner prompts are byte-identical (`partnerPromptFrozen.safe.test.ts`), and the startup reconcile re-saved only the eight persona scenarios (0 created, 8 updated, 15 unchanged). None of this code runs for sessions with a `studySource`.
+- **Expected effect.** None on study sessions. General-app persona sessions get persona-specific setup choices and a different opener coaching.
+- **Live.** Revision `convolab-api-00173-grs` (main d9d5bcc), 100% traffic from about 2026-12-28 20:05 UTC; reconcile logged at 20:05:16-18 UTC. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** General-app persona sessions started from 20:05 UTC on. No study session.
+
+## 2026-12-27 19:24: two more general-app practice personas (prompts)
+
+- **Why.** Issue #319: Nebras added two practice personas to the six chosen with Tomer on 18 Dec (Hanna approved, 27 Dec).
+- **What changed** (PRs #327 and #334): the "personal" section of the scenario picker gains "A friend who has not repaid a loan" (partner Jamie) and "A teammate who missed a draft deadline" (partner Taylor, set in a private message). Each has its own partner and coach prompt and the shared persona rules; the setup starts both at "defensive".
+- **What did not change.** Study and pilot scenarios: the assembled partner prompts are byte-identical (`partnerPromptFrozen.safe.test.ts`), and the startup reconcile created only the two new scenarios (21 unchanged, 0 updated). The two personas are general-app scenarios (`audience: interpersonal`) and never appear in study sessions.
+- **Expected effect.** None on study sessions. General-app users see eight persona cards instead of six.
+- **Live.** Revision `convolab-api-00172-tlc` (main a6a5d15), 100% traffic from about 2026-12-27 19:24 UTC; reconcile logged at 19:24:46 UTC (`interpersonal-friend-loan`, `interpersonal-group-project` created). No test sessions were created on the live site for this deploy.
+- **Sessions affected.** General-app sessions started on the two new personas from 19:24 UTC on. No study session.
+
 ## 2026-12-27 02:05: reply box and error handling in the conversation screen (code)
 
 - **Why.** Issue #329: fixes from a review of the persona work. Most of it touches only the general app (personas, Create Your Own), but three small changes are in conversation code that the study pages share.

@@ -21,6 +21,7 @@ import {
 
 //import { DEFAULT_MODEL } from '../lib/constants.js';
 
+import { AsideMarkerStripper } from '../lib/asideMarker.js';
 import {
   buildConversationIntro,
   type IntroGender,
@@ -37,10 +38,18 @@ import {
   checkSetupWords,
   RewriteFailedError,
   type RewriteResult,
-  rewritePersonaFromSituation,
   rewriteModel,
+  rewritePersonaFromSituation,
 } from '../lib/interpersonal/prepare.js';
 import { safetyModel } from '../lib/interpersonal/safety.js';
+import {
+  interpersonalIntro,
+  interpersonalPartnerName,
+  isCustomPracticeSession,
+  isInterpersonalSession,
+  isSafetyScreenedSession,
+  isSetAside,
+} from '../lib/interpersonal/session.js';
 import {
   coachSetupBlock,
   PARTNER_OPENER_CUE,
@@ -50,14 +59,6 @@ import {
   partnerStarts,
   setupQuestions,
 } from '../lib/interpersonal/setup.js';
-import {
-  interpersonalIntro,
-  interpersonalPartnerName,
-  isCustomPracticeSession,
-  isInterpersonalSession,
-  isSafetyScreenedSession,
-  isSetAside,
-} from '../lib/interpersonal/session.js';
 import {
   interpersonalCoachesOpeningTurn,
   screenUserTurn,
@@ -80,7 +81,6 @@ import {
   turnsBeforeExchange,
 } from '../lib/postExchangeGate.js';
 import { getInvitationQuotaStatus, type Quota } from '../lib/quota.js';
-import { AsideMarkerStripper } from '../lib/asideMarker.js';
 import { retryBackoffMs } from '../lib/retryBackoff.js';
 import { TelemetryEvents, track } from '../lib/telemetry.js';
 import { streamCompletion } from '../llm/registry.js';
@@ -557,7 +557,8 @@ export class ConversationManager {
       scenarioInfo.partnerName = partnerName;
       scenarioInfo.intro = interpersonalIntro(
         partnerName,
-        partnerStarts(this.session.interpersonalSetup)
+        partnerStarts(this.session.interpersonalSetup),
+        this.session.interpersonalSituation ? undefined : scenario?.slug
       );
       scenarioInfo.setup = {
         done: !!this.session.interpersonalSetup || this.countParticipantTurns() > 0,
@@ -1120,7 +1121,11 @@ export class ConversationManager {
         ...(rewritten
           ? { name: OWN_SITUATION_TITLE, ...(partnerName ? { partnerPersona: partnerName } : {}) }
           : {}),
-        intro: interpersonalIntro(partnerName, partnerStarts(setup)),
+        intro: interpersonalIntro(
+          partnerName,
+          partnerStarts(setup),
+          rewritten ? undefined : scenario?.slug
+        ),
       });
 
       if (partnerStarts(setup)) {

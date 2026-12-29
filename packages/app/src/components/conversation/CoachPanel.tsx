@@ -265,7 +265,7 @@ export function CoachPanel({
   }, [latestReplyTs]);
 
   return (
-    <div className="relative isolate flex h-full flex-col px-5 py-5 sm:px-7 sm:py-7">
+    <div className="relative isolate flex h-full flex-col px-5 py-3 sm:px-7 lg:py-7">
       {flashCount > 0 && (
         <div
           key={flashCount}
@@ -273,7 +273,12 @@ export function CoachPanel({
           aria-hidden="true"
         />
       )}
-      <div className="shrink-0">
+      {/* Below lg this panel is the Coach tab, which already carries the name:
+          one line there, so the coach's messages get the room (B56). */}
+      <p className="shrink-0 text-xs text-[#6f6a61] dark:text-[#9d9890] lg:hidden">
+        Private. {partnerName} can't see this side of the room.
+      </p>
+      <div className="hidden shrink-0 lg:block">
         <div className="flex items-center gap-3">
           <h3 className="font-serif text-2xl text-[#2e2b25] dark:text-[#f2efe7]">Coach</h3>
           <span className="rounded-full border border-[#d8d3c8] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#77736b] dark:border-[#34312c] dark:text-[#8f8a82]">
@@ -285,7 +290,7 @@ export function CoachPanel({
         </p>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-7 space-y-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-3 space-y-4 lg:py-7">
         {!hasContent ? (
           <div className="pt-4 text-[#6f6a61] dark:text-[#9d9890]">
             <p className="text-base leading-relaxed">
@@ -334,8 +339,10 @@ export function CoachPanel({
         )}
       </div>
 
-      <div className="shrink-0 space-y-4">
-        <div className="flex flex-wrap gap-2">
+      <div className="shrink-0 space-y-2 lg:space-y-4">
+        {/* One sideways-scrolling row in the tab; stacked, the three prompts
+            took a quarter of a phone screen (B56). */}
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 sm:-mx-7 sm:px-7 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
           {quickPrompts.map((prompt) => (
             <button
               key={prompt}
@@ -348,7 +355,7 @@ export function CoachPanel({
                 setCoachDraft(prompt);
                 coachInputRef.current?.focus();
               }}
-              className="rounded-full border border-[#d8d3c8] px-4 py-2 text-sm text-[#6c675e] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
+              className="shrink-0 whitespace-nowrap rounded-full border border-[#d8d3c8] px-4 py-2 text-sm text-[#6c675e] transition-colors hover:bg-[#eeeae1] dark:border-[#34312c] dark:text-[#aaa59b] dark:hover:bg-[#22211d]"
             >
               {prompt}
             </button>

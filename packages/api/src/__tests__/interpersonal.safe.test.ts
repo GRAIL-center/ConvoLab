@@ -54,6 +54,22 @@ describe('conversation screen naming', () => {
     expect(interpersonalIntro(undefined).heading).toBe('Your partner is ready when you are.');
     expect(interpersonalIntro('Maya').body).toMatch(/one specific moment/);
   });
+
+  it("gives each persona its own opener hint, and the generic one for the user's own situation", () => {
+    expect(interpersonalIntro('Riley', false, 'interpersonal-teen-phone').body).toContain(
+      'late-night phone use'
+    );
+    expect(interpersonalIntro('Mom', false, 'interpersonal-parent-comments').body).toContain(
+      'comment about the kids'
+    );
+    // Own situation (no slug) or a persona without a hint: the generic one.
+    expect(interpersonalIntro('Riley', false, undefined).body).toMatch(/one specific moment/);
+    expect(interpersonalIntro('Jess', false, 'custom-x').body).toMatch(/one specific moment/);
+    // When they brought it up, it is about responding, whatever the persona.
+    expect(interpersonalIntro('Riley', true, 'interpersonal-teen-phone').heading).toBe(
+      'Riley brought it up.'
+    );
+  });
 });
 
 describe('set-aside turns', () => {
@@ -223,6 +239,14 @@ describe('"Before you start" setup', () => {
       theirSide: 'unsure',
       worry: 'unsure',
       outcome: 'unsure',
+      labels: {
+        whoStarts: 'They do',
+        history: 'It keeps coming back',
+        reaction: 'Gets defensive',
+        theirSide: 'Not sure',
+        worry: 'Not sure',
+        outcome: 'Not sure',
+      },
     });
     expect(parseSetup(null, 'interpersonal-friend-cancels').whoStarts).toBe('me');
   });
@@ -257,6 +281,88 @@ describe('"Before you start" setup', () => {
     expect(coachSetupBlock(parseSetup({ whoStarts: 'them' }, 'x'))).toContain(
       'there is no opener to coach'
     );
+  });
+
+  it("words the loan's hoped-for outcome as forgetting, not being wrong, and tells the coach what is within reach", () => {
+    const setup = parseSetup({ outcome: 'apologize_repay' }, 'interpersonal-friend-loan');
+    expect(setup.outcome).toBe('apologize_repay');
+    const block = coachSetupBlock(setup);
+    expect(block).toContain('realize they forgot, apologize and pay it back');
+    expect(block).toContain('agreeing how and when the money comes back');
+    // Another persona does not offer it, so the answer falls back to the default.
+    expect(
+      parseSetup({ outcome: 'apologize_repay' }, 'interpersonal-household-load').outcome
+    ).not.toBe('apologize_repay');
+  });
+
+  it('gives each persona its own options, with Not sure, Something else and the admit-wrong goal', () => {
+    const slugs = [
+      'interpersonal-friend-cancels',
+      'interpersonal-household-load',
+      'interpersonal-teen-phone',
+      'interpersonal-boss-workload',
+      'interpersonal-parent-comments',
+      'interpersonal-roommate-chores',
+      'interpersonal-friend-loan',
+      'interpersonal-group-project',
+    ];
+    for (const slug of slugs) {
+      for (const q of setupQuestions(slug)) {
+        const values = q.options.map((opt) => opt.value);
+        expect(new Set(values).size, `${slug} ${q.id} has duplicate values`).toBe(values.length);
+        expect(values, `${slug} ${q.id} default`).toContain(q.defaultValue);
+        if (q.allowOther) {
+          expect(values.slice(-2), `${slug} ${q.id}`).toEqual(['unsure', 'other']);
+        }
+        if (q.id === 'outcome') {
+          // The loan has its own wording of the hope that depends on the other person.
+          const loan = slug === 'interpersonal-friend-loan';
+          expect(values).toContain(loan ? 'apologize_repay' : 'admit_wrong');
+          expect(values).not.toContain(loan ? 'admit_wrong' : 'apologize_repay');
+        }
+      }
+    }
+    const labels = (slug: string, id: string) =>
+      setupQuestions(slug)
+        .find((q) => q.id === id)
+        ?.options.map((opt) => opt.label);
+    expect(labels('interpersonal-teen-phone', 'theirSide')).toContain(
+      'Feels treated like a little kid'
+    );
+    expect(labels('interpersonal-teen-phone', 'theirSide')).not.toContain('Feels unappreciated');
+    expect(labels('interpersonal-parent-comments', 'theirSide')).toContain(
+      'Worried about the grandkids'
+    );
+    // A slug without its own lists (Create Your Own, tests) keeps the shared ones.
+    expect(labels('x', 'theirSide')).toContain('Feels unappreciated');
+  });
+
+  it("words the persona's answers in the prompts, and reads older setups without labels", () => {
+    const setup = parseSetup(
+      { reaction: 'only_helping', theirSide: 'worried_kids', outcome: 'asks_first' },
+      'interpersonal-parent-comments'
+    );
+    expect(partnerSetupBlock(setup)).toContain('"says she was only trying to help"');
+    const coach = coachSetupBlock(setup);
+    expect(coach).toContain(
+      'What the user guesses is going on for them: Worried about the grandkids.'
+    );
+    expect(coach).toContain(
+      'What a good outcome looks like to the user: She asks before giving advice.'
+    );
+
+    // An option from another persona's list is not accepted.
+    expect(parseSetup({ theirSide: 'worried_kids' }, 'interpersonal-teen-phone').theirSide).toBe(
+      'unsure'
+    );
+
+    // Saved before 28 Dec 2026: no labels, shared wording.
+    const { labels: _labels, ...old } = parseSetup(
+      { theirSide: 'stressed', outcome: 'one_change' },
+      'x'
+    );
+    expect(coachSetupBlock(old)).toContain('Stressed or overwhelmed');
+    expect(coachSetupBlock(old)).toContain('We agree on one concrete change');
   });
 
   it('knows when the partner speaks first', () => {

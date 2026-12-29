@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { muted, scrollToSection, textLink } from './ui';
 
@@ -30,7 +31,10 @@ export function PracticeNav({ isSignedIn, showPreviewBadge }: PracticeNavProps) 
   }, []);
 
   const go = (id: string) => {
-    setMenuOpen(false);
+    // The open phone menu sits in the page flow, so closing it moves every
+    // section up by its height. Close it first: measuring with it still open
+    // landed about a menu's height too far into the section (B55).
+    flushSync(() => setMenuOpen(false));
     scrollToSection(id);
   };
 

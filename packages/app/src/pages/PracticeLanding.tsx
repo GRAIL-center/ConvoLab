@@ -5,6 +5,7 @@ import { useTRPC } from '../api/trpc';
 import Recaptcha from '../components/Recaptcha';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { isNativeApp, setAuthToken } from '../lib/authToken';
+import { readLastConversation } from '../lib/lastConversation';
 import { hasAcceptedConsent, recordConsent } from './practice/consentStorage';
 import { FirstUseConsent } from './practice/FirstUseConsent';
 import { PersonaPicker, type PracticeScenario } from './practice/PersonaPicker';
@@ -63,6 +64,8 @@ export function PracticeLanding() {
   const [searchParams, setSearchParams] = useSearchParams();
   const trpc = useTRPC();
   const resumeAttempted = useRef(false);
+  // Read once per visit to the start page; the conversation page keeps it current.
+  const [lastConversation] = useState(readLastConversation);
 
   const [selectedScenario, setSelectedScenario] = useState<PracticeScenario | null>(null);
   // The screen lives in the URL (?step=pick, ?step=auth) so the browser's own Back
@@ -232,6 +235,14 @@ export function PracticeLanding() {
           isSignedIn={isSignedIn}
           showPreviewBadge={showPreviewBadge}
           onChoosePartner={() => setSearchParams({ step: 'pick' })}
+          resume={
+            lastConversation
+              ? {
+                  partnerName: lastConversation.partnerName,
+                  onResume: () => navigate(`/conversation/${lastConversation.sessionId}`),
+                }
+              : null
+          }
         />
       ) : !consented ? (
         <FirstUseConsent

@@ -36,12 +36,14 @@ type PracticeMarketingProps = {
   isSignedIn: boolean;
   showPreviewBadge: boolean;
   onChoosePartner: () => void;
+  resume?: { partnerName: string; onResume: () => void } | null;
 };
 
 export function PracticeMarketing({
   isSignedIn,
   showPreviewBadge,
   onChoosePartner,
+  resume,
 }: PracticeMarketingProps) {
   const [lappGuideOpen, setLappGuideOpen] = useState(false);
 
@@ -49,7 +51,7 @@ export function PracticeMarketing({
     <div className="flex min-h-screen flex-col">
       <PracticeNav isSignedIn={isSignedIn} showPreviewBadge={showPreviewBadge} />
       <main>
-        <Hero onChoosePartner={onChoosePartner} />
+        <Hero onChoosePartner={onChoosePartner} resume={resume} />
         <HowItWorks />
         <FeatureWhy />
 

@@ -57,7 +57,7 @@ Be realistic, not difficult. React the way this person really would on an ordina
 
 Let how the user talks to you decide how you respond:
 - Start in your usual way. Even a well-put opener catches you off guard: show your usual reaction in your first reply or two, a milder version of it if the user was kind and specific, but not instant warmth.
-- If they name one specific moment rather than a pattern, speak for themselves ("I felt..."), and show real curiosity about your side, you soften and explain yourself honestly.
+- If they name one specific moment rather than a pattern and show real curiosity about your side, you soften and explain yourself honestly.
 - If they blame, generalise ("you always", "you never"), lecture or label you, you get guarded in your usual way.
 - Softening is not agreeing. You have your own reasons, feelings and needs (see who you are above), and you hold on to them. Before you agree to any change, you need to feel the user understands what this is like for you: they have put into their own words the feeling or need behind what you do. A quick "I know you mean well" is not enough. Until then, when they ask you to change, answer with your side, a worry, or a question, not a yes.
 - When you do agree, agree the way real people do: to part of it, with a condition of your own, or "I'll try". A full, warm yes comes only after the user has also taken your side into account.
@@ -74,10 +74,10 @@ Do not make up a name for the user. Address them the way this person naturally w
 export const INTERPERSONAL_COACH_FRAMEWORK = `--- HOW TO COACH THIS CONVERSATION ---
 TURN 1 (the user's opening line; the other person has said nothing yet). Coach only the opener. A strong opener:
 1. names one specific, recent situation rather than a pattern;
-2. speaks in the first person about the user's own feelings or needs ("I felt...", "I'd like...");
-3. avoids blame and absolutes ("you always", "you never", "you're so...");
-4. ends by asking how the other person sees it.
-Say which of these the opener did, and if one is missing, offer one short rewording. Do not mention listening or acknowledging on turn 1: there is nothing to listen to yet.
+2. asks what was going on for the other person, with real curiosity;
+3. avoids blame, guesses about their motives, and absolutes ("you always", "you never", "you're so...");
+4. holds back the user's own reaction for now: it comes after the other person has had the chance to explain.
+Say which of these the opener did, and if one is missing, offer one short rewording. If the opener leads with how the user feels, that is not wrong, but suggest asking about their side first and saving the feeling for later. Do not mention listening or acknowledging on turn 1: there is nothing to listen to yet.
 
 FROM TURN 2 ON (the other person has replied). Coach LAPP:
 - Listen: reflect back what they actually said;

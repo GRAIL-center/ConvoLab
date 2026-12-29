@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { wsUrl } from "../lib/apiUrl";
 import { wsProtocols } from "../lib/authToken";
+import { mergeAsideHistory } from "./asideHistory";
 import { bounceNotice, removeOptimisticUserMessage } from "./sendBounce";
 import { lastStreamingIndex, removeAt, replaceAt } from "./streamingMessages";
 
@@ -73,7 +74,6 @@ export interface Message {
 	messageType?: "main" | "aside";
 	asideThreadId?: string;
 	action?: string;
-	clientTone?: LappScore["tone"];
 	/**
 	 * True while this is the locally-added echo of a message the server has not
 	 * confirmed yet. Optimistic messages carry a client-generated id that can
@@ -247,36 +247,6 @@ interface UseConversationSocketResult {
 const MAX_RECONNECT_ATTEMPTS = 5;
 const PING_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 
-function estimateProvisionalTone(content: string): LappScore["tone"] {
-	const text = content.toLowerCase();
-
-	if (
-		/\b(stupid|idiot|dumb|racist|liar|shut up|who cares|who gaf|fuck|shit)\b/.test(
-			text,
-		)
-	) {
-		return "tense";
-	}
-
-	if (
-		/\b(i hear|i get|that makes sense|fair|valid|understand|i see|sorry)\b/.test(
-			text,
-		)
-	) {
-		return "warm";
-	}
-
-	if (
-		/\b(can i|could i|what|why|how|where|when|tell me|i think|my view|from my perspective)\b/.test(
-			text,
-		)
-	) {
-		return "constructive";
-	}
-
-	return "neutral";
-}
-
 /** Empty streaming bubble: renders the typing dots until the first partner token arrives. */
 function pendingPartnerBubble(): Message {
 	return {
@@ -393,7 +363,6 @@ export function useConversationSocket(
 				content: content.trim(),
 				timestamp: new Date().toISOString(),
 				messageType: "main",
-				clientTone: estimateProvisionalTone(content.trim()),
 				isOptimistic: true,
 			};
 			setMessages((prev) => [...prev, userMessage]);
@@ -684,7 +653,10 @@ export function useConversationSocket(
 							});
 						}
 						if (newAsideMessages.length > 0) {
-							setAsideMessages((prev) => [...prev, ...newAsideMessages]);
+							// A reconnect resends side messages already on screen (#345).
+							setAsideMessages((prev) =>
+								mergeAsideHistory(prev, newAsideMessages),
+							);
 						}
 						if (msg.messages.length > 0) {
 							lastMessageIdRef.current =
