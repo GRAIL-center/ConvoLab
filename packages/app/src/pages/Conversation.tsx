@@ -11,12 +11,19 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { CoachPanel } from '../components/conversation/CoachPanel';
 import { focusOpenedDialog } from '../components/conversation/dialogFocus';
+import { IntroFocusCallout } from '../components/conversation/IntroFocusCallout';
+import {
+  dismissIntroFocus,
+  isIntroFocusDismissed,
+  shouldHoldForPartnerOpener,
+  shouldShowIntroFocus,
+} from '../components/conversation/introFocus';
 import { keepFocusOnPress } from '../components/conversation/keepFocusOnPress';
 import { LappMetricsPanel } from '../components/conversation/LappMetricsPanel';
 import { MessageList } from '../components/conversation/MessageList';
-import { mainThreadScrollKey, scrollPaneToEnd } from '../components/conversation/messagePaneScroll';
 import { MobileMessageInput } from '../components/conversation/MobileMessageInput';
 import { MobileSheet } from '../components/conversation/MobileSheet';
+import { mainThreadScrollKey, scrollPaneToEnd } from '../components/conversation/messagePaneScroll';
 import { ConversationTour } from '../components/conversation/tour/ConversationTour';
 import { FeedbackButton } from '../components/FeedbackButton';
 import { PersonaSetup } from '../components/interpersonal/PersonaSetup';
@@ -175,12 +182,16 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   const [mobileView, setMobileView] = useState<'partner' | 'coach'>('partner');
   const [isMetricsSheetOpen, setIsMetricsSheetOpen] = useState(false);
   const [seenCoachCount, setSeenCoachCount] = useState(0);
+  const [introFocusDismissed, setIntroFocusDismissed] = useState(() =>
+    isIntroFocusDismissed(sessionId)
+  );
   const keyboardViewportHeight = useKeyboardViewportHeight();
 
   const {
     status,
     scenario,
     study,
+    historyLoaded,
     messages,
     sendMessage,
     isStreaming,
@@ -336,6 +347,33 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     coachMessages.length + asideMessages.filter((m) => m.role === 'coach').length;
   const unreadCoachCount = Math.max(0, coachItemCount - seenCoachCount);
   const isStudySession = study?.source === 'qualtrics_prolific';
+  const partnerOpener = mainMessages.find(
+    (message) => message.role === 'partner' && message.content.trim().length > 0
+  );
+  const introFocusState = {
+    isStudySession,
+    partnerOpens: study?.partnerOpens === true,
+    historyLoaded,
+    hasParticipantMessage,
+    dismissed: introFocusDismissed,
+  };
+  const awaitingSocket = status === 'connecting' || status === 'connected';
+  const holdForPartnerOpener = shouldHoldForPartnerOpener({
+    ...introFocusState,
+    socketAlive: awaitingSocket,
+  });
+  const showIntroFocus = shouldShowIntroFocus({
+    ...introFocusState,
+    hasPartnerOpener: Boolean(partnerOpener),
+    hasIntro: Boolean(scenario?.intro),
+  });
+  const leaveIntroFocus = () => {
+    dismissIntroFocus(sessionId);
+    setIntroFocusDismissed(true);
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  };
 
   // The start page offers a way back into this conversation (B53). Study
   // sessions are one-off and never return to the start page.
@@ -497,7 +535,11 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
   // start" is still needed; without the scenario the page would show an empty
   // conversation for an instant and then jump (#339). A reconnect keeps the
   // scenario it has, so it never comes back here.
-  if ((status === 'connecting' || status === 'connected') && !scenario) {
+  //
+  // A partner-opens study session also waits for the first history frame, so
+  // the opener and its Meet card arrive together (never once the socket has
+  // failed or dropped: see shouldHoldForPartnerOpener).
+  if ((awaitingSocket && !scenario) || holdForPartnerOpener) {
     return (
       <FullScreenMessage
         message={
@@ -556,7 +598,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           iOS swallows taps (B37, #248 step 1); it is 0 in a desktop browser. */}
       <header
         inert={behindDialog}
-        className="flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top))] dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4 sm:pt-[calc(1rem+env(safe-area-inset-top))]"
+        className={`flex shrink-0 items-center justify-between border-b border-[#ddd8cc] bg-[#fbfaf6]/95 px-3 py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top))] transition-opacity duration-1000 ease-out dark:border-[#2b2925] dark:bg-[#151513]/95 sm:px-6 sm:py-4 sm:pt-[calc(1rem+env(safe-area-inset-top))] ${
+          showIntroFocus ? 'pointer-events-none opacity-60' : 'opacity-100'
+        }`}
+        aria-hidden={showIntroFocus}
       >
         <div className="flex min-w-0 items-center gap-2 sm:gap-5">
           {!isStudySession && (
@@ -784,26 +829,24 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   isStreaming={isStreaming}
                   lappScores={lappScores}
                   showTone={coachEnabled}
+                  dimPartnerOpener={showIntroFocus}
+                  afterPartnerOpener={
+                    !hasParticipantMessage && scenario?.intro ? (
+                      <IntroFocusCallout
+                        heading={scenario.intro.heading}
+                        body={scenario.intro.body}
+                        focused={showIntroFocus}
+                        onDismiss={leaveIntroFocus}
+                      />
+                    ) : null
+                  }
                 />
-                {/* Partner-opens variant: the opener is already on screen but
-                    the participant has not spoken, so the scene-setting card
-                    still belongs here, under the bubble and above the input. */}
-                {!hasParticipantMessage && scenario?.intro && (
-                  <div className="mt-8 border-t border-[#e6e2d8] pt-8 text-center dark:border-[#2b2925]">
-                    <h2 className="font-serif text-3xl text-[#2e2b25] dark:text-[#f2efe7]">
-                      {scenario.intro.heading}
-                    </h2>
-                    <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-[#726d64] dark:text-[#9d9890]">
-                      {scenario.intro.body}
-                    </p>
-                  </div>
-                )}
               </div>
             )}
           </div>
 
           <div
-            className={`absolute left-0 right-0 hidden px-6 transition-all duration-500 ease-out md:block ${
+            className={`absolute left-0 right-0 hidden px-6 transition-all duration-1000 ease-out md:block ${
               needsSetup ? 'md:!hidden' : ''
             } ${
               composerDocked
@@ -811,7 +854,10 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                 : 'pointer-events-none bg-transparent py-0'
               // Important, or md:block above wins and on a tablet the reply box
               // sits on top of the Coach tab's own input (B57).
-            } ${mobileView === 'coach' ? 'max-lg:!hidden' : ''}`}
+            } ${mobileView === 'coach' ? 'max-lg:!hidden' : ''} ${
+              showIntroFocus ? 'pointer-events-none opacity-60' : 'opacity-100'
+            }`}
+            aria-hidden={showIntroFocus}
             style={{
               // Lifted clear of the iPad home bar; the inset is 0 on desktop.
               top: composerDocked ? 'calc(100% - 196px - env(safe-area-inset-bottom, 0px))' : '58%',
@@ -923,7 +969,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
           </div>
 
           {/* shrink-0: the message pane gives way, never the reply box (B44). */}
-          <div className={mobileView === 'coach' || needsSetup ? 'hidden' : 'shrink-0 md:hidden'}>
+          <div
+            className={`${mobileView === 'coach' || needsSetup ? 'hidden' : 'shrink-0 md:hidden'} transition-opacity duration-1000 ease-out ${
+              showIntroFocus ? 'pointer-events-none opacity-60' : 'opacity-100'
+            }`}
+            aria-hidden={showIntroFocus}
+          >
             {(canReplay || replayedAttempt) && (
               <div className="space-y-2 px-3 pt-2">
                 {replayedAttempt && <ReplayedAttempt text={replayedAttempt} />}

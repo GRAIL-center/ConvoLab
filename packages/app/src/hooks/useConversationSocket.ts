@@ -203,6 +203,11 @@ interface UseConversationSocketResult {
 	status: ConnectionStatus;
 	scenario: ScenarioInfo | null;
 	study: StudyInfo | null;
+	/**
+	 * True after the first `history` frame for this connection has been applied.
+	 * The partner opener arrives in that frame, later than `connected`.
+	 */
+	historyLoaded: boolean;
 	messages: Message[];
 	sendMessage: (content: string) => void;
 	isStreaming: boolean;
@@ -264,6 +269,7 @@ export function useConversationSocket(
 	const [status, setStatus] = useState<ConnectionStatus>("connecting");
 	const [scenario, setScenario] = useState<ScenarioInfo | null>(null);
 	const [study, setStudy] = useState<StudyInfo | null>(null);
+	const [historyLoaded, setHistoryLoaded] = useState(false);
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [isStreaming, setIsStreaming] = useState(false);
 	const [streamingRole, setStreamingRole] = useState<
@@ -451,6 +457,8 @@ export function useConversationSocket(
 	}, [send]);
 
 	useEffect(() => {
+		setHistoryLoaded(false);
+
 		function connect() {
 			// Check for CONNECTING or OPEN state to avoid orphan sockets
 			if (wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED)
@@ -594,6 +602,7 @@ export function useConversationSocket(
 								threadId: m.asideThreadId ?? "",
 							}));
 
+						setHistoryLoaded(true);
 						if (!hasLoadedHistoryRef.current) {
 							// Initial load: replace empty state with full history from DB
 							hasLoadedHistoryRef.current = true;
@@ -1201,6 +1210,7 @@ export function useConversationSocket(
 		status,
 		scenario,
 		study,
+		historyLoaded,
 		messages,
 		sendMessage,
 		isStreaming,

@@ -20,6 +20,18 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29: partner-opens sessions start with a "Meet your partner" step (code; NOT YET LIVE)
+
+- **Why.** In the partner-opens variant a participant landed on a screen where the partner had already spoken, with nothing saying who they were talking to. Kiki built a short introduction step for this (PR #293, issue #290); this entry is for the part of that work taken into the pilot.
+- **What changed.** Partner-opens study sessions only (`studyPartnerOpens` true):
+  - The page stays on "Connecting..." until the partner's opening message has arrived, so the opener and the introduction appear together.
+  - The scene-setting card ("Meet ...", same heading and text as before) is shown as a highlighted card under the opening message, with a **Continue** button. The opening message, the header and the reply box are dimmed and the reply box cannot be clicked until the participant presses Continue (or Escape). After that the card settles into its usual place under the opener and the reply box is focused.
+  - Pressing Continue is remembered for that browser tab, so a reload does not show the step again.
+- **What did not change.** No prompt, no server code, no opener text, no timing rule. Sessions where the participant writes first (the default when the link has no `partnerOpens=1`) look exactly as before. The general app is unaffected.
+- **Expected effect.** One extra click before the first reply. **Time spent on the Meet card counts toward the 8-minute minimum**, because the conversation clock starts on the server when the conversation page first connects, not when they press Continue.
+- **Live.** Not yet. Fill in the revision and time when it is deployed.
+- **Sessions affected.** Partner-opens study sessions opened after the deploy.
+
 ## 2026-12-29 13:39: one server instance stays running, so the first page load is not slow (setting)
 
 - **Why.** Hanna, 29 Dec, 7:53 am ET on her iPhone: "Loading partners..." hung for several seconds. The logs showed the request at 12:53:50 UTC took 5.9 seconds because no server instance was running and one had to start; the next request took 0.15 seconds. The service had no minimum instance count, so it shut down whenever nobody had used it for a while.
