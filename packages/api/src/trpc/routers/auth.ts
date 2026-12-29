@@ -1,5 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { deleteAccountData } from '../../data/accountDeletion.js';
+import { getFirebaseAdminAuth } from '../../lib/firebaseAdmin.js';
 import { protectedProcedure, publicProcedure, router } from '../procedures.js';
 
 export const authRouter = router({
@@ -66,6 +67,49 @@ export const authRouter = router({
         code: 'FORBIDDEN',
         message: 'Staff accounts cannot be deleted here. Ask an administrator.',
       });
+    }
+
+    // Remove Firebase Auth first. If credentials are missing or Auth refuses
+    // the deletion, leave the ConvoLab account and its data intact so the
+    // operation can be retried instead of producing a half-deleted account.
+    const firebaseIdentities = await ctx.prisma.externalIdentity.findMany({
+      where: { userId: ctx.user.id, provider: 'firebase' },
+      select: { externalId: true },
+    });
+    if (firebaseIdentities.length > 0) {
+      let firebaseAuth: ReturnType<typeof getFirebaseAdminAuth>;
+      try {
+        firebaseAuth = getFirebaseAdminAuth();
+      } catch (error) {
+        ctx.req.log.error(
+          { err: error },
+          'Could not initialize Firebase Auth for account deletion'
+        );
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message:
+            'We could not delete your sign-in account. Your ConvoLab data is still intact; please try again or contact support.',
+        });
+      }
+
+      for (const { externalId } of firebaseIdentities) {
+        try {
+          await firebaseAuth.deleteUser(externalId);
+        } catch (error) {
+          // A retry after a partial deletion should be safe and idempotent.
+          if ((error as { code?: string })?.code !== 'auth/user-not-found') {
+            ctx.req.log.error(
+              { err: error, userId: ctx.user.id },
+              'Could not delete Firebase Auth user'
+            );
+            throw new TRPCError({
+              code: 'INTERNAL_SERVER_ERROR',
+              message:
+                'We could not delete your sign-in account. Your ConvoLab data is still intact; please try again or contact support.',
+            });
+          }
+        }
+      }
     }
 
     const result = await deleteAccountData(ctx.user.id, ctx.prisma, ctx.firestore);

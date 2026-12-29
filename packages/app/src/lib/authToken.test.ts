@@ -69,7 +69,7 @@ describe('in the native app (VITE_NATIVE=1)', () => {
 
   it('runs the PKCE round trip: challenge matches verifier, token stored', async () => {
     const calls: Array<{ url: string; body: Record<string, string> }> = [];
-    vi.stubGlobal('window', { open: vi.fn() });
+    vi.stubGlobal('window', { open: vi.fn(), dispatchEvent: vi.fn() });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, options: { body: string }) => {

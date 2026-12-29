@@ -1,4 +1,4 @@
-import { apiUrl } from '../lib/apiUrl';
+import { Link } from 'react-router-dom';
 
 interface SignOutConfirmDialogProps {
   hasUsage: boolean;
@@ -17,15 +17,15 @@ export function SignOutConfirmDialog({ hasUsage, onSignOut, onCancel }: SignOutC
           <>
             <h3 className="font-semibold text-gray-900">You have conversations</h3>
             <p className="mt-2 text-sm text-gray-600">
-              Signing out will lose your conversation history. Sign in with Google to keep it.
+              Signing out will lose your conversation history. Sign in to keep it.
             </p>
             <div className="mt-4 flex flex-col gap-2">
-              <a
-                href={apiUrl('/api/auth/google')}
+              <Link
+                to="/login"
                 className="rounded bg-blue-600 px-4 py-2 text-center text-sm text-white hover:bg-blue-700"
               >
-                Sign in with Google
-              </a>
+                Sign in
+              </Link>
               <button
                 type="button"
                 onClick={() => onSignOut(false)}

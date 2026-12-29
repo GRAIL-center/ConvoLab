@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { signOut } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { apiUrl } from '../lib/apiUrl';
 import { clearAuthToken, nativeAuthHeaders } from '../lib/authToken';
+import { firebaseAuth } from '../lib/firebase';
 import { forgetLastConversation } from '../lib/lastConversation';
 
 export function UserMenu() {
@@ -13,7 +15,8 @@ export function UserMenu() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const trpc = useTRPC();
 
-  const { data, isLoading, refetch } = useQuery(trpc.auth.me.queryOptions());
+  const { data, isLoading, isFetching, refetch } = useQuery(trpc.auth.me.queryOptions());
+  const isAuthRefreshing = isLoading || (isFetching && !data?.user);
 
   const { user, mergedFrom } = data || {};
   const isGuest = user?.role === 'GUEST';
@@ -24,7 +27,10 @@ export function UserMenu() {
 
   const deleteAccount = useMutation(
     trpc.auth.deleteAccount.mutationOptions({
-      onSuccess: () => {
+      onSuccess: async () => {
+        // The server has already removed the Firebase Auth user and session;
+        // clear the local Firebase client state too before leaving the page.
+        if (firebaseAuth) await signOut(firebaseAuth).catch(() => undefined);
         clearAuthToken();
         forgetLastConversation();
         window.location.assign('/');
@@ -59,6 +65,7 @@ export function UserMenu() {
         headers: nativeAuthHeaders(),
       });
       if (!response.ok) throw new Error(`Logout failed with status ${response.status}`);
+      if (firebaseAuth) await signOut(firebaseAuth).catch(() => undefined);
       clearAuthToken();
       forgetLastConversation();
       setIsOpen(false);
@@ -138,7 +145,7 @@ export function UserMenu() {
                 </div>
               )}
 
-              {isLoading ? (
+              {isAuthRefreshing ? (
                 <p className="text-[#A0A0A0]">Loading...</p>
               ) : user ? (
                 <div>
@@ -152,16 +159,13 @@ export function UserMenu() {
                           Sign in to save your conversations
                         </p>
                       </div>
-                      <a
-                        href={apiUrl('/api/auth/google')}
-                        className="mt-3 block rounded-lg bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
-                                   px-4 py-2 text-center text-sm font-medium
-                                   text-[rgba(50,100,90,1)] dark:text-[#EBEBEB]
-                                   hover:bg-[rgba(130,167,161,0.35)] dark:hover:bg-[rgba(212,232,229,0.2)]
-                                   transition-colors"
+                      <Link
+                        to="/login"
+                        onClick={() => setIsOpen(false)}
+                        className="mt-3 block w-full rounded-lg bg-[rgba(130,167,161,0.25)] px-4 py-2 text-center text-sm font-medium text-[rgba(50,100,90,1)] transition-colors dark:bg-[rgba(212,232,229,0.15)] dark:text-[#EBEBEB]"
                       >
-                        Sign in with Google
-                      </a>
+                        Sign in
+                      </Link>
                       <button
                         type="button"
                         onClick={handleLogoutClick}
@@ -251,16 +255,15 @@ export function UserMenu() {
               ) : (
                 <div>
                   <p className="mb-3 text-sm text-gray-600 dark:text-[#A0A0A0]">Not signed in</p>
-                  <a
-                    href={apiUrl('/api/auth/google')}
-                    className="block rounded-lg bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
-                               px-4 py-2 text-center text-sm font-medium
-                               text-[rgba(50,100,90,1)] dark:text-[#EBEBEB]
-                               hover:bg-[rgba(130,167,161,0.35)] dark:hover:bg-[rgba(212,232,229,0.2)]
-                               transition-colors"
+                  <Link
+                    to="/login"
+                    onClick={() => {
+                      setIsOpen(false);
+                    }}
+                    className="block w-full rounded-lg bg-[rgba(130,167,161,0.25)] px-4 py-2 text-center text-sm font-medium text-[rgba(50,100,90,1)] transition-colors dark:bg-[rgba(212,232,229,0.15)] dark:text-[#EBEBEB]"
                   >
-                    Sign in with Google
-                  </a>
+                    Sign in
+                  </Link>
                 </div>
               )}
             </div>
@@ -293,15 +296,12 @@ export function UserMenu() {
                   Signing out will lose your conversation history. Sign in with Google to keep it.
                 </p>
                 <div className="mt-4 flex flex-col gap-2">
-                  <a
-                    href={apiUrl('/api/auth/google')}
-                    className="rounded-lg bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
-                               px-4 py-2 text-center text-sm font-medium
-                               text-[rgba(50,100,90,1)] dark:text-[#EBEBEB]
-                               hover:bg-[rgba(130,167,161,0.35)] transition-colors"
+                  <Link
+                    to="/login"
+                    className="rounded-lg bg-[rgba(130,167,161,0.25)] px-4 py-2 text-center text-sm font-medium text-[rgba(50,100,90,1)] transition-colors dark:bg-[rgba(212,232,229,0.15)] dark:text-[#EBEBEB]"
                   >
-                    Sign in with Google
-                  </a>
+                    Sign in
+                  </Link>
                   <button
                     type="button"
                     onClick={() => handleLogout(false)}
@@ -386,8 +386,8 @@ export function UserMenu() {
               </p>
               {deleteAccount.isError && (
                 <p className="mt-3 text-sm text-red-700 dark:text-red-400">
-                  Something went wrong before everything was deleted. Please try again, or email
-                  hsistek@fas.harvard.edu.
+                  {deleteAccount.error.message ||
+                    'Something went wrong before everything was deleted. Please try again, or email hsistek@fas.harvard.edu.'}
                 </p>
               )}
               <div className="mt-4 flex flex-col gap-2">

@@ -100,6 +100,37 @@ new WebSocket(wsUrl(`/ws/conversation/${id}`));
 const inviteLink = publicUrl(`/invite/${token}`);
 ```
 
+### Firebase email/password authentication
+
+Copy `packages/app/.env.example` to `packages/app/.env.local` and set the web
+app values from Firebase Console. These `VITE_` values are public client config,
+not service-account credentials. Never put a service-account JSON key in this
+file. Restart Vite after changing them.
+
+Enable **Email/Password** in Firebase Console → Authentication → Sign-in method.
+Add the app domain (including `localhost` for local browser testing) to the
+Firebase Auth authorized domains. New accounts must verify their email before
+ConvoLab creates a user/session. Password-reset and verification links use the
+Firebase action handler and return to `/login`.
+
+Google sign-in remains the existing ConvoLab OAuth flow; the Firebase web config
+does not replace its system-browser native flow.
+
+For the Auth emulator, `pnpm dev:emulator` connects the app to port `9099` and
+the API Admin SDK to the same emulator. Verification/reset emails are captured
+by the emulator and can be opened from its UI or logs at `http://localhost:4000`.
+The emulator uses a local demo config if web config values are absent, so it
+does not need production Auth credentials. The normal dev command uses Firebase
+Auth production and requires the web config plus backend Application Default
+Credentials.
+
+For a physical device, override the browser-facing emulator address with the
+computer's LAN address (the API-side emulator address remains loopback):
+
+```bash
+VITE_FIREBASE_AUTH_EMULATOR_HOST=http://YOUR_COMPUTER_LAN_IP:9099 pnpm dev:emulator
+```
+
 Pointing `VITE_API_URL` at a different origin also needs API-side support: the
 CORS allowlist (`FRONTEND_URL`), the `sameSite: 'lax'` session cookie and the
 post-login redirect all assume a single origin.
