@@ -20,6 +20,15 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29 12:01: a coach side answer no longer shows twice after a reconnect (code)
+
+- **Why.** Hanna, 28 Dec, testing on her iPhone: in the Coach tab, the answer to a side question to the coach appeared twice (bug B50, issue #345). The logs showed one answer generated at 02:12:58 UTC, the connection closing at 02:14:44 and reopening at 02:16:15.
+- **What changed** (PR #346). When the connection reopens, the server resends the side questions and answers of the conversation. The page used to add them to what it already showed; it now skips the ones already on screen. The change is in `packages/app/src/hooks/useConversationSocket.ts` and the new `asideHistory.ts`, and it applies to every conversation, study sessions included.
+- **What did not change.** No prompt, no server code, nothing stored. The coach never produced the answer twice; only the display repeated it. The startup reconcile logged `reference_seed_unchanged`.
+- **Expected effect.** A participant who asks the coach a side question and whose connection then drops and returns (a phone going to sleep, a network change) sees each side answer once. Before this, they could see it twice. Transcripts and scores are unaffected.
+- **Live.** Revision `convolab-api-00176-6zl` (main 6c018b7), 100% traffic from about 2026-12-29 12:01 UTC (29 Dec, 7:01 am ET). No test sessions were created on the live site for this deploy.
+- **Sessions affected.** All sessions opened or reloaded from 12:01 UTC on 29 Dec, study and general app alike, and only those that use the coach side question and then reconnect. Earlier sessions may have shown a repeated side answer on screen; their stored data has it once.
+
 ## 2026-12-29 02:00: Jamie (loan) gets "They realize they forgot, apologize and pay it back" as a good outcome (code)
 
 - **Why.** Hanna, 28 Dec, testing on her iPhone: for the friend with the loan, "They admit they were wrong" does not fit. Nobody was wrong; the friend forgot or is embarrassed.
