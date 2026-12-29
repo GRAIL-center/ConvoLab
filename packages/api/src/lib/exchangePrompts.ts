@@ -42,13 +42,22 @@ export interface ExchangeInput {
  * with a claim that the participant opened: a missing turn is not evidence of
  * one, and a wrong assertion there is the failure being fixed.
  */
+/**
+ * The scorer rates one message, so the earlier turns are background for it. The
+ * coach has to know where the user is in the conversation before it can say
+ * what to try next, so for the coach they are not background (#353).
+ */
+const EARLIER_HEADING = {
+  coach:
+    'THE CONVERSATION BEFORE THIS EXCHANGE (read all of it to see where the user is in the conversation; your note is about the user message marked below):',
+  score: 'EARLIER IN THE CONVERSATION (context only):',
+} as const;
+
 function exchangeLines(input: ExchangeInput, verb: 'coach' | 'score'): string[] {
   const answered = input.partnerTurnAnswered?.trim();
   const earlier = input.earlier ? renderAsideTranscript(input.earlier) : '';
   return [
-    ...(earlier
-      ? ['EARLIER IN THE CONVERSATION (context only):', earlier, '', 'THIS EXCHANGE:']
-      : []),
+    ...(earlier ? [EARLIER_HEADING[verb], earlier, '', 'THIS EXCHANGE:'] : []),
     `Turn: ${input.turnNumber}`,
     ...(answered ? [`Partner said this first, and the user is replying to it: ${answered}`] : []),
     `User message (${verb} this one): ${input.userMessage}`,
@@ -148,4 +157,53 @@ export function buildAsideTranscript(
     '',
     `[ASIDE QUESTION] The participant is asking you privately: ${question}`,
   ].join('\n');
+}
+
+/**
+ * The big picture, for both the unprompted insight and an aside answer (#353).
+ *
+ * The coach used to pick the next missing step of its framework from the latest
+ * message alone. 29 Dec 2026: a participant had listened, acknowledged, asked
+ * to share and shared her view; the partner agreed and built on her point. The
+ * coach told her to use I-statements, giving her own sentence back as the
+ * example, and then, asked what to try next, sent her back to acknowledging.
+ *
+ * Worded without naming LAPP steps so it holds for the interpersonal personas,
+ * whose coach prompts use their own wording.
+ */
+export const COACH_ARC_INSTRUCTIONS: readonly string[] = [
+  'Before you choose what to say, read the whole conversation so far and work out where the user is in it: what they have already done (listened, acknowledged, asked to share, shared their own view), and whether the partner is now pushing back, opening up, or agreeing with the user.',
+  "Coach the next move from that point. Do not send the user back to a step they have just completed. If they have already acknowledged the partner and shared their own view, and the partner is now responding to the user's point, do not tell them to acknowledge again as if they had not. Suggest a way to take the conversation further instead: for instance asking what experience is behind the partner's view, asking where the two of them see it differently, saying the common ground out loud, or adding a personal story of their own.",
+  'If the partner is agreeing with the user, treat it as agreement and say so; do not coach as if there were still a disagreement to bridge. Suggest a fresh acknowledgement only when the partner has raised something new that the user has not yet responded to, or when the partner has become defensive or is repeating their point.',
+  'Never offer as an example something the user has already said or done. If they have already done what you were about to suggest, name it as a strength in a few words and suggest a different next move. Do not repeat a suggestion you have already given them.',
+];
+
+/**
+ * The system prompt for the unprompted coaching insight: the scenario's coach
+ * prompt, today's facts, then the rules that hold for every coach.
+ */
+export function buildCoachInsightSystemPrompt(input: {
+  basePrompt: string;
+  factContext: string;
+  /** Interpersonal sessions: the attempt this turn replaces (replay a moment, #319). */
+  retryOf?: string;
+}): string {
+  return [
+    input.basePrompt,
+    input.factContext,
+    'You are the coach only. You are not the partner character.',
+    'Give one short, complete coaching insight to the user about the message labelled "User message" below.',
+    'The partner lines are context only. Never credit the user with something the partner said, and never describe the partner reply as the user listening or acknowledging.',
+    'Base any suggestion only on what the partner has actually said so far. Do not attribute to the partner a concern or view they have not voiced: check the earlier conversation for who raised a topic first.',
+    'Moving to a new topic or asking a direct question is fine on its own. Flag it as a risk only when something specific in the wording is likely to put the partner on the defensive.',
+    ...COACH_ARC_INSTRUCTIONS,
+    'Do not role-play the partner. Do not answer as the partner. Do not continue the partner conversation.',
+    'If the user asked a factual aside, coach how that affected dialogue instead of answering as the partner.',
+    'Use one or two complete sentences. Always finish the final sentence.',
+    ...(input.retryOf
+      ? [
+          `The user is retrying this moment. What they wrote the first time, which the partner never heard, was: "${input.retryOf}". Say briefly what changed and whether it helped.`,
+        ]
+      : []),
+  ].join('\n\n');
 }

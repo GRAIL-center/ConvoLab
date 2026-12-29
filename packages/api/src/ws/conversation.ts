@@ -30,8 +30,10 @@ import {
 } from '../lib/conversationIntro.js';
 import {
   buildAsideTranscript,
+  buildCoachInsightSystemPrompt,
   buildCoachTranscript,
   buildLappTranscript,
+  COACH_ARC_INSTRUCTIONS,
 } from '../lib/exchangePrompts.js';
 import { cleanSituation } from '../lib/interpersonal/intake.js';
 import {
@@ -167,6 +169,8 @@ When responding to an aside question (marked with [ASIDE QUESTION]):
 - Keep responses focused and concise
 - Do not continue the main coaching narrative
 - Start straight with your answer; never repeat the [ASIDE QUESTION] marker or any other label from this prompt
+
+${COACH_ARC_INSTRUCTIONS.join('\n')}
 `;
 
 function shouldFallbackFromGemini(errorMessage?: string, errorCode?: string): boolean {
@@ -1869,23 +1873,11 @@ export class ConversationManager {
 
     try {
       for await (const chunk of streamCompletion(model, {
-        systemPrompt: [
+        systemPrompt: buildCoachInsightSystemPrompt({
           basePrompt,
-          buildFactContext(),
-          'You are the coach only. You are not the partner character.',
-          'Give one short, complete coaching insight to the user about the message labelled "User message" below.',
-          'The partner lines are context only. Never credit the user with something the partner said, and never describe the partner reply as the user listening or acknowledging.',
-          'Base any suggestion only on what the partner has actually said so far. Do not attribute to the partner a concern or view they have not voiced: check the earlier conversation for who raised a topic first.',
-          'Moving to a new topic or asking a direct question is fine on its own. Flag it as a risk only when something specific in the wording is likely to put the partner on the defensive.',
-          'Do not role-play the partner. Do not answer as the partner. Do not continue the partner conversation.',
-          'If the user asked a factual aside, coach how that affected dialogue instead of answering as the partner.',
-          'Use one or two complete sentences. Always finish the final sentence.',
-          ...(args.retryOf
-            ? [
-                `The user is retrying this moment. What they wrote the first time, which the partner never heard, was: "${args.retryOf}". Say briefly what changed and whether it helped.`,
-              ]
-            : []),
-        ].join('\n\n'),
+          factContext: buildFactContext(),
+          retryOf: args.retryOf,
+        }),
         messages: [
           {
             role: 'user',
