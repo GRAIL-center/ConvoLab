@@ -20,6 +20,15 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29 13:39: one server instance stays running, so the first page load is not slow (setting)
+
+- **Why.** Hanna, 29 Dec, 7:53 am ET on her iPhone: "Loading partners..." hung for several seconds. The logs showed the request at 12:53:50 UTC took 5.9 seconds because no server instance was running and one had to start; the next request took 0.15 seconds. The service had no minimum instance count, so it shut down whenever nobody had used it for a while.
+- **What changed.** The Cloud Run service `convolab-api` now keeps at least one instance running (`minScale=1`). This is a setting on the service, not in git; `cloudbuild.yaml` does not set it, so later deploys keep it.
+- **What did not change.** Same code and container image as `convolab-api-00176-6zl` (main 6c018b7). No prompt changed; the startup reconcile logged `reference_seed_unchanged`.
+- **Expected effect.** The first person to arrive after a quiet period no longer waits about 6 seconds for the first page of data, in the study and the general app alike. Before this, that wait hit whoever arrived first after idle time, and could have looked like a broken page.
+- **Live.** Revision `convolab-api-00177-hq6`, 100% traffic from 2026-12-29 13:39 UTC (29 Dec, 8:39 am ET). No conversations were open in the 20 minutes before.
+- **Sessions affected.** None in content. Sessions before 13:39 UTC on 29 Dec that began after an idle period may have had a first load of several seconds.
+
 ## 2026-12-29 12:01: a coach side answer no longer shows twice after a reconnect (code)
 
 - **Why.** Hanna, 28 Dec, testing on her iPhone: in the Coach tab, the answer to a side question to the coach appeared twice (bug B50, issue #345). The logs showed one answer generated at 02:12:58 UTC, the connection closing at 02:14:44 and reopening at 02:16:15.
