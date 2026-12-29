@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useTRPC } from '../api/trpc';
+import { isNativeApp } from '../lib/authToken';
 import Recaptcha from './Recaptcha';
 
 interface FeedbackButtonProps {
@@ -20,6 +21,12 @@ export function FeedbackButton({ variant = 'floating' }: FeedbackButtonProps) {
   const [comment, setComment] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // reCAPTCHA cannot run inside the installed app, and without a site key the
+  // widget renders nothing. Waiting for its token in either case left Send
+  // disabled for good (B51), so the check applies only where it can be passed.
+  const recaptchaSiteKey = (import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined) ?? '';
+  const needsRecaptcha = Boolean(recaptchaSiteKey) && !isNativeApp();
 
   const trpc = useTRPC();
   const submit = useMutation(trpc.feedback.submit.mutationOptions());
@@ -50,7 +57,7 @@ export function FeedbackButton({ variant = 'floating' }: FeedbackButtonProps) {
       setError('Please pick a rating.');
       return;
     }
-    if (!recaptchaToken) {
+    if (needsRecaptcha && !recaptchaToken) {
       setError('Please complete the CAPTCHA.');
       return;
     }
@@ -59,7 +66,7 @@ export function FeedbackButton({ variant = 'floating' }: FeedbackButtonProps) {
       await submit.mutateAsync({
         rating,
         comment: comment.trim() || undefined,
-        recaptchaToken: recaptchaToken,
+        recaptchaToken: recaptchaToken ?? undefined,
       });
       setSubmitted(true);
     } catch (err) {
@@ -280,10 +287,10 @@ export function FeedbackButton({ variant = 'floating' }: FeedbackButtonProps) {
                   >
                     Cancel
                   </button>
-                  <Recaptcha onChange={setRecaptchaToken} />
+                  {needsRecaptcha && <Recaptcha onChange={setRecaptchaToken} />}
                   <button
                     type="submit"
-                    disabled={submit.isPending || rating < 1 || !recaptchaToken}
+                    disabled={submit.isPending || rating < 1 || (needsRecaptcha && !recaptchaToken)}
                     className="flex-1 rounded-lg px-4 py-2 text-sm font-medium
                                  bg-[rgba(134,199,194,0.95)] dark:bg-[rgba(134,199,194,0.85)]
                                  text-[rgba(35,75,70,1)] dark:text-[rgba(20,40,38,1)]

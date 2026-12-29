@@ -24,6 +24,7 @@ import { type SafetyCategory, SupportScreen } from '../components/interpersonal/
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { forgetLastConversation, rememberLastConversation } from '../lib/lastConversation';
 import { getShortName } from './partnerShortName';
 import { placeholderCopy } from './practice/placeholderCopy';
 
@@ -335,6 +336,18 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     coachMessages.length + asideMessages.filter((m) => m.role === 'coach').length;
   const unreadCoachCount = Math.max(0, coachItemCount - seenCoachCount);
   const isStudySession = study?.source === 'qualtrics_prolific';
+
+  // The start page offers a way back into this conversation (B53). Study
+  // sessions are one-off and never return to the start page.
+  useEffect(() => {
+    if (!sessionId || !scenario || isStudySession) return;
+    rememberLastConversation({ sessionId, partnerName: shortName });
+  }, [sessionId, scenario, isStudySession, shortName]);
+  // The server turned the session away (gone, or not this person's): stop
+  // offering it. A dropped connection is not that, and keeps the way back.
+  useEffect(() => {
+    if (error?.code === 'CONNECTION_CLOSED') forgetLastConversation();
+  }, [error]);
   const starterPrompts = scenario?.openingPrompts?.length
     ? scenario.openingPrompts
     : OPENING_PROMPTS;
@@ -669,7 +682,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                     {/* The dot hangs off the label so it doesn't push the
                         text off-centre in its half. */}
                     <span className="relative min-w-0 truncate">
-                      {view === 'partner' ? shortName : 'Coach'}
+                      {/* Not the partner's name: the header right above already
+                          shows it, and the tab should say what it holds. */}
+                      {view === 'partner' ? 'Conversation' : 'Coach'}
                     </span>
                     {showUnread && (
                       <span className="relative ml-2 -mr-[18px] flex h-2.5 w-2.5 shrink-0 self-center">
@@ -722,9 +737,12 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               />
             ) : mainMessages.length === 0 ? (
               <div
-                className={`flex h-full items-center justify-center transition-all duration-500 ${
-                  railsVisible ? '-translate-y-20 opacity-0' : 'translate-y-0 opacity-100'
-                }`}
+                // Stays until the first message is sent. It used to fade on the
+                // first keystroke and never return, so people lost the brief
+                // for their opening line while still writing it (B52).
+                // min-h, not h: with the keyboard open it can be taller than
+                // the pane, and a centred box that overflows is cut off at the top.
+                className="flex min-h-full items-center justify-center"
               >
                 <div className="w-full max-w-3xl text-center md:-translate-y-12 md:pb-52">
                   <h2 className="font-serif text-3xl text-[#2e2b25] md:text-4xl dark:text-[#f2efe7]">
@@ -739,7 +757,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
                   </p>
                   {/* Phone starters; tablet and desktop show them under the composer.
                       Interpersonal sessions (#319) get none: the generic list is partisan. */}
-                  {!isStudySession && !scenario?.interpersonal && (
+                  {!isStudySession && !scenario?.interpersonal && !railsVisible && (
                     <div className="mt-6 flex flex-col items-center gap-2 md:hidden">
                       {starterPrompts.map((prompt) => (
                         <button
@@ -791,7 +809,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               composerDocked
                 ? 'border-t border-[#ddd8cc] bg-[#fbfaf6]/95 py-4 dark:border-[#2b2925] dark:bg-[#151513]/95'
                 : 'pointer-events-none bg-transparent py-0'
-            } ${mobileView === 'coach' ? 'max-lg:hidden' : ''}`}
+              // Important, or md:block above wins and on a tablet the reply box
+              // sits on top of the Coach tab's own input (B57).
+            } ${mobileView === 'coach' ? 'max-lg:!hidden' : ''}`}
             style={{
               // Lifted clear of the iPad home bar; the inset is 0 on desktop.
               top: composerDocked ? 'calc(100% - 196px - env(safe-area-inset-bottom, 0px))' : '58%',

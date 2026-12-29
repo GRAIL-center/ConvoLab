@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
 import { apiUrl } from '../lib/apiUrl';
 import { clearAuthToken, nativeAuthHeaders } from '../lib/authToken';
+import { forgetLastConversation } from '../lib/lastConversation';
 
 export function UserMenu() {
   const [isOpen, setIsOpen] = useState(false);
@@ -25,6 +26,7 @@ export function UserMenu() {
     trpc.auth.deleteAccount.mutationOptions({
       onSuccess: () => {
         clearAuthToken();
+        forgetLastConversation();
         window.location.assign('/');
       },
     })
@@ -58,6 +60,7 @@ export function UserMenu() {
       });
       if (!response.ok) throw new Error(`Logout failed with status ${response.status}`);
       clearAuthToken();
+      forgetLastConversation();
       setIsOpen(false);
       setShowLogoutConfirm(false);
       refetch();

@@ -35,9 +35,12 @@ export function MessageList({
       aria-label="Conversation messages"
     >
       {messages.map((message, index) => {
+        // No label until the scorer's arrives. A keyword guess used to fill
+        // the gap, and people saw "Neutral" turn into "Tense" a few seconds
+        // after sending (B54).
         const tone =
           showTone && message.role === 'user' && lappScores
-            ? (lappScores.get(String(message.id))?.tone ?? message.clientTone ?? null)
+            ? (lappScores.get(String(message.id))?.tone ?? null)
             : null;
         return (
           <MessageBubble
