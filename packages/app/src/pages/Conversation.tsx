@@ -31,6 +31,7 @@ import { type SafetyCategory, SupportScreen } from '../components/interpersonal/
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useConversationSocket } from '../hooks/useConversationSocket';
 import { useKeyboardViewportHeight } from '../hooks/useKeyboardViewportHeight';
+import { headerSubtitle } from '../lib/headerSubtitle';
 import { forgetLastConversation, rememberLastConversation } from '../lib/lastConversation';
 import { getShortName } from './partnerShortName';
 import { placeholderCopy } from './practice/placeholderCopy';
@@ -347,6 +348,7 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
     coachMessages.length + asideMessages.filter((m) => m.role === 'coach').length;
   const unreadCoachCount = Math.max(0, coachItemCount - seenCoachCount);
   const isStudySession = study?.source === 'qualtrics_prolific';
+  const subtitle = headerSubtitle(scenario?.name, shortName, isStudySession);
   const partnerOpener = mainMessages.find(
     (message) => message.role === 'partner' && message.content.trim().length > 0
   );
@@ -629,9 +631,9 @@ function ConversationContent({ sessionId }: { sessionId: string }) {
               <h1 className="truncate font-serif text-lg text-[#24221d] dark:text-[#f2efe7] sm:text-2xl">
                 {shortName}
               </h1>
-              {scenario?.name && (
+              {subtitle && (
                 <p className="hidden truncate text-sm text-[#6f6a61] dark:text-[#9a958c] sm:block">
-                  {scenario.name.replace(shortName, '').replace(/^(\s*[-·]\s*)/, '')}
+                  {subtitle}
                 </p>
               )}
             </div>

@@ -20,6 +20,15 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29: the line under the partner's name reads "Topic: ..." (code; NOT YET LIVE)
+
+- **Why.** Hanna, 29 Dec, testing the pilot flow: the header showed ": iran war" under "Megan Johnson" (bug B58).
+- **What changed.** In study sessions the small line under the partner's name now reads "Topic: iran war" (or "Topic: Housing" for a fixed topic). App only, `packages/app/src/lib/headerSubtitle.ts`.
+- **What did not change.** No prompt, no server code. The line is still hidden on phone-width screens.
+- **Expected effect.** None on behaviour; the topic is labelled.
+- **Live.** Not yet. Fill in the revision and time when it is deployed.
+- **Sessions affected.** All study sessions opened after the deploy, both arms.
+
 ## 2026-12-29: coach reads the whole conversation before choosing its advice (code; NOT YET LIVE)
 
 - **Why.** Hanna, 29 Dec, testing the pilot flow (own topic: climate change, treatment arm, session `PQmPwEfccmPlcq2Irw3V`). She had asked to share and shared her view with "I feel really disappointed that the U.S. has pulled out of the Paris accord"; the partner agreed and built on it. The coach then (1) told her to "use 'I' statements more consistently", giving almost her own sentence as the example, and (2) asked "What should I try next?", answered "Try acknowledging what Mark Johnson just said and the feelings he expressed". Issue #353. The speaker labels were right; the coach chose the next step of its framework from the latest message, with the earlier turns handed over as "context only".
