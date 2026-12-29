@@ -20,6 +20,17 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-29 02:00: Jamie (loan) gets "They realize they forgot, apologize and pay it back" as a good outcome (code)
+
+- **Why.** Hanna, 28 Dec, testing on her iPhone: for the friend with the loan, "They admit they were wrong" does not fit. Nobody was wrong; the friend forgot or is embarrassed.
+- **What changed** (PR #344), the general-app Jamie persona only:
+  - In "Before you start", the list under "What would a good outcome be?" ends with "They realize they forgot, apologize and pay it back" in place of "They admit they were wrong".
+  - When a user picks it, the coach is told that the apology is the friend's to give, and to steer toward what the user can reach: saying clearly what they need and agreeing how and when the money comes back.
+- **What did not change.** The other seven personas keep "They admit they were wrong". Study and pilot scenarios: no prompt changed (`partnerPromptFrozen.safe.test.ts`), and the startup reconcile logged `reference_seed_unchanged`. This code does not run for sessions with a `studySource`.
+- **Expected effect.** None on study sessions. General-app sessions with Jamie see the new option.
+- **Live.** Revision `convolab-api-00175-7t6` (main 812c9e7), 100% traffic from 2026-12-29 01:59:56 UTC (28 Dec, 8:59 pm ET). The revision was created at 01:58 UTC but received no traffic until then, because the earlier rollback and restore had pinned traffic to a named revision; traffic now follows the latest revision again. No test sessions were created on the live site for this deploy.
+- **Sessions affected.** General-app Jamie sessions set up from 02:00 UTC on. No study session.
+
 ## 2026-12-29 01:02: "Connecting..." stays until the conversation is ready (code)
 
 - **Why.** Hanna, 28 Dec: after sign-in, starting a persona conversation showed an empty conversation page ("Partner is ready when you are.") for an instant and then jumped to "Before you start" (bug B49, issue #339).
