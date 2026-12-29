@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { wsUrl } from "../lib/apiUrl";
 import { wsProtocols } from "../lib/authToken";
+import { mergeAsideHistory } from "./asideHistory";
 import { bounceNotice, removeOptimisticUserMessage } from "./sendBounce";
 import { lastStreamingIndex, removeAt, replaceAt } from "./streamingMessages";
 
@@ -684,7 +685,10 @@ export function useConversationSocket(
 							});
 						}
 						if (newAsideMessages.length > 0) {
-							setAsideMessages((prev) => [...prev, ...newAsideMessages]);
+							// A reconnect resends side messages already on screen (#345).
+							setAsideMessages((prev) =>
+								mergeAsideHistory(prev, newAsideMessages),
+							);
 						}
 						if (msg.messages.length > 0) {
 							lastMessageIdRef.current =
