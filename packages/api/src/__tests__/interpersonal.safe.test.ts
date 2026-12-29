@@ -283,6 +283,18 @@ describe('"Before you start" setup', () => {
     );
   });
 
+  it("words the loan's hoped-for outcome as forgetting, not being wrong, and tells the coach what is within reach", () => {
+    const setup = parseSetup({ outcome: 'apologize_repay' }, 'interpersonal-friend-loan');
+    expect(setup.outcome).toBe('apologize_repay');
+    const block = coachSetupBlock(setup);
+    expect(block).toContain('realize they forgot, apologize and pay it back');
+    expect(block).toContain('agreeing how and when the money comes back');
+    // Another persona does not offer it, so the answer falls back to the default.
+    expect(
+      parseSetup({ outcome: 'apologize_repay' }, 'interpersonal-household-load').outcome
+    ).not.toBe('apologize_repay');
+  });
+
   it('gives each persona its own options, with Not sure, Something else and the admit-wrong goal', () => {
     const slugs = [
       'interpersonal-friend-cancels',
@@ -302,7 +314,12 @@ describe('"Before you start" setup', () => {
         if (q.allowOther) {
           expect(values.slice(-2), `${slug} ${q.id}`).toEqual(['unsure', 'other']);
         }
-        if (q.id === 'outcome') expect(values).toContain('admit_wrong');
+        if (q.id === 'outcome') {
+          // The loan has its own wording of the hope that depends on the other person.
+          const loan = slug === 'interpersonal-friend-loan';
+          expect(values).toContain(loan ? 'apologize_repay' : 'admit_wrong');
+          expect(values).not.toContain(loan ? 'admit_wrong' : 'apologize_repay');
+        }
       }
     }
     const labels = (slug: string, id: string) =>
