@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { SECURITY_HEADERS } from '../api/src/lib/securityHeaders.ts';
 
 // API host: 'localhost:3000' for local dev, 'api:3000' when running in Docker
 const apiHost = process.env.API_HOST ?? 'localhost:3000';
@@ -19,6 +20,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    headers: SECURITY_HEADERS,
     ...(devAllowedHosts?.length ? { allowedHosts: devAllowedHosts } : {}),
     proxy: {
       '/api': {

@@ -80,7 +80,10 @@ async function authRoutes(fastify: FastifyInstance) {
           guestUserId: ticket.guestUserId,
         });
 
-        fastify.log.info({ userId: result.user.id }, 'Native app user logged in via Google');
+        fastify.log.info(
+          { event: 'user_authenticated', userId: result.user.id },
+          'Native app user logged in via Google'
+        );
         return reply.redirect(`${nativeRedirect}?code=${code}`);
       }
 
@@ -100,7 +103,7 @@ async function authRoutes(fastify: FastifyInstance) {
       request.session.options({ maxAge: 90 * 24 * 60 * 60 });
 
       fastify.log.info(
-        { userId: result.user.id, merged: !!result.mergedFrom },
+        { event: 'user_authenticated', userId: result.user.id, merged: !!result.mergedFrom },
         'User logged in via Google'
       );
 
