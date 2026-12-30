@@ -20,6 +20,17 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-30: IP addresses are no longer stored (logging; NOT LIVE YET)
+
+- **Why.** Consent v5 (Harvard IRB26-1439, Purdue STUDY2025-00000385) says "We do not store your IP address." Hanna's memo of 30 Dec; Daniel Schiff asked whether IP addresses can be avoided altogether. Issue #357.
+- **What was stored.** Cloud Run request logs for `convolab-api` (`run.googleapis.com/requests`) recorded the visitor's address in `httpRequest.remoteIp` for every request, kept 30 days in the `_Default` log bucket: 20,267 entries on 30 Dec, the oldest from 30 Nov. Nothing else held a visitor's address: no database field, no load balancer, no Firebase Hosting logs, and the app's own log lines carried only Google's front-end address (169.254.x.x).
+- **What changes.** (1) An exclusion on the `_Default` log sink, `no-client-ip-request-logs`, so those request logs are no longer stored. This is a Cloud Logging setting, not code. (2) The API's own request line no longer includes `remoteAddress` / `remotePort` (`packages/api/src/lib/requestLogSerializer.ts`). (3) The privacy policy sentence about 30-day server logs is replaced.
+- **What does not change.** Nothing a participant sees or does. The app's own logs (stdout) stay. Audit logs are untouched.
+- **Still sees an address, without storing it in our project.** Google Cloud's front end, to deliver each page. Google Fonts, loaded by the browser. The sign-in limiter on `/api/auth/native/start` (phone app sign-in, not the study flow) holds addresses in memory for up to 10 minutes. reCAPTCHA runs only on the public practice page and the feedback form, not on `/pilot` or `/study`, and the server does not send the visitor's address to it.
+- **Trade-off.** Per-request records (time, path, status, latency, browser type) are gone, so "the app froze at 14:03" has to be traced through the app's own logs. Removing the exclusion switches them back on.
+- **Existing logs.** Entries already stored age out on their own, the last of them 30 days after the exclusion starts. None were deleted.
+- **Live.** Not yet. Fill in here: the time the exclusion was added, and the revision that carries (2) and (3).
+
 ## 2026-12-29 20:36: same deploy also carried app fixes, in-app email sign-in and security headers (code)
 
 - **What.** The deploy of main c60add0 also brought PR #350 (seven fixes from Android tester feedback), PR #306 (email sign-in screen for the phone app; hidden on the website because the Firebase settings are not in the build) and PR #292 (security headers on every response, with the content policy in report-only mode; safer link handling in chat messages and the site banner).

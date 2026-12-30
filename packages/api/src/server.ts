@@ -37,8 +37,8 @@ import { selectWsProtocol } from './auth/resolveUser.js';
 import { db as prisma } from './db/firestoreHelpers.js';
 import { canonicalRedirectTarget } from './lib/canonicalHost.js';
 import { corsOrigins } from './lib/corsOrigins.js';
+import { serializeRequestForLog } from './lib/requestLogSerializer.js';
 import { SECURITY_HEADERS } from './lib/securityHeaders.js';
-
 import {
   getAIProviderSummary,
   getFirestoreTargetSummary,
@@ -61,6 +61,8 @@ const isDev = process.env.NODE_ENV !== 'production';
 const fastify = Fastify({
   logger: {
     level: isDev ? 'debug' : 'info',
+    // No address in the request line (#357): see requestLogSerializer.ts.
+    serializers: { req: serializeRequestForLog },
   },
 });
 
