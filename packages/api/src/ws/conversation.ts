@@ -65,6 +65,7 @@ import {
   interpersonalCoachesOpeningTurn,
   screenUserTurn,
 } from '../lib/interpersonal/turnSafety.js';
+import { LAPP_RUBRIC, LAPP_SCORER_SYSTEM_PROMPT } from '../lib/lappRubric.js';
 import {
   DEFAULT_PARTNER_MODEL,
   defaultCoachModel,
@@ -127,21 +128,7 @@ const COACH_TIMEOUT_MS = 12_000;
 const LAPP_SCORE_TIMEOUT_MS = 15_000;
 // LAPP scorer instrument version — stored on every score row for reproducibility/
 // audit. Bump when the prompt, schema, model default, or sampling params change.
-const LAPP_SCORER_VERSION = 'lapp-v2-2026-10-07';
-/**
- * Sent after the exchange, so the scorer reads the rubric with the turn in
- * front of it. `l` and `a` are judged against the partner turn the participant
- * answered, which is why that line has to be in the payload at all.
- */
-const LAPP_RUBRIC = [
-  'Use 0-5 integer scores for:',
-  'l = listen/reflect the partner concern',
-  'a = acknowledge emotion or values',
-  'p = pivot with curiosity or a useful question',
-  'pe = perspective/explains own view constructively',
-  'tone must be one of constructive, warm, neutral, tense.',
-  'Return shape: {"l":0,"a":0,"p":0,"pe":0,"tone":"neutral"}',
-] as const;
+const LAPP_SCORER_VERSION = 'lapp-v3-2026-12-30';
 
 // Gemini structured-output schema: forces valid {l,a,p,pe: int, tone: enum} so the
 // scorer cannot return unparseable output (which previously triggered a fabricated
@@ -1775,8 +1762,7 @@ export class ConversationManager {
 
       try {
         for await (const chunk of streamCompletion(model, {
-          systemPrompt:
-            'You are a JSON-only LAPP dialogue scorer. Score only the user message. Everything else is context: the earlier conversation, and the partner line the user is replying to. Never score the partner. Return exactly one JSON object and no prose.',
+          systemPrompt: LAPP_SCORER_SYSTEM_PROMPT,
           messages: [
             {
               role: 'user',
