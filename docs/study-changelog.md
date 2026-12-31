@@ -20,12 +20,12 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
-## 2026-12-30: the partner's opening message is hidden until "Continue" on the Meet step (code, not yet live)
+## 2026-12-31 03:30: the partner's opening message is hidden until "Continue" on the Meet step (code)
 
 - **What changed.** While the "Meet your partner" card is up, the partner's opening message is now fully hidden. Before, it showed faintly behind the card. It fades in when the participant presses Continue. The card's small pointer is gone, since there is nothing visible to point at. App only, `MessageList.tsx` and `IntroFocusCallout.tsx`.
 - **Why.** In a test run on 29 Dec the faint opener behind the card read as confusing: two things to look at at once.
-- **Affects.** Partner-opens study sessions, both arms. Participants from the 29 Dec 20:36 UTC deploy until this goes live saw the opener dimmed behind the card. The card's wording, the opener text and the 8-minute clock are unchanged.
-- **Live.** Not yet deployed.
+- **Affects.** Partner-opens study sessions, both arms. Participants from the 29 Dec 20:36 UTC deploy until this goes live saw the opener dimmed behind the card (20:36 UTC 29 Dec to 03:30 UTC 31 Dec). The card's wording, the opener text and the 8-minute clock are unchanged.
+- **Live.** Revision `convolab-api-00179-tt6` (main b9ba28f), 100% traffic from about 2026-12-31 03:30 UTC (30 Dec, 10:30 pm ET). The new page script was confirmed on the live site. The deploy carried nothing else. Test session to exclude: pid `TEST_CLAUDE_30DEC_A` (BJQaN9ruLCcguuKJXp3Y, coach arm, Healthcare, partner opens; two participant messages and one coach question, about 03:36 to 03:39 UTC 31 Dec), run on Hanna's request to check the Meet step, the "Topic:" header and the coach on the live site.
 
 ## 2026-12-29 20:36: same deploy also carried app fixes, in-app email sign-in and security headers (code)
 
