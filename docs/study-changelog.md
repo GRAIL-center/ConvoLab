@@ -20,6 +20,14 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## Not yet live: the "What LAPP Means" list is spread over the left panel (code)
+
+- **Why.** Hanna, 31 Dec: in the left panel the four LAPP steps sat bunched at the top with the rest of the panel empty. Issue #368.
+- **What changed.** The list now takes the free height of the left panel and spaces the four steps evenly. In the control arm, where the list is the only thing in the panel, the text is also a little larger. In the coach arm the list sits under the radar as before and only spreads when the window is tall enough to leave room. App only, `LappMetricsPanel.tsx`.
+- **What did not change.** The wording of the four steps, the scores, the radar, the tone line. No prompt, no server code.
+- **Affects.** Study sessions on screens 1280 px wide and up, both arms; mostly visible in the control arm.
+- **Live.** Not deployed yet.
+
 ## 2026-12-31 04:11: live LAPP scorer rewritten to score the steps as the app teaches them; panel headline and orb follow the tone (code and prompt)
 
 - **Why.** Hanna, 30 Dec, after a live test session: the panel looked wrong. The server log showed "I hear you on bureaucracy, nobody likes waiting or feeling like no one is accountable. Can I share how I see it? I worry about people who skip the doctor because they are afraid of the bill." scored Listen 3, Acknowledge 0, Pivot 1, Perspective 2, and the plain question before it scored Pivot 4 (bug B59). The scorer's rubric was six lines and defined Pivot as "curiosity or a useful question" and Acknowledge as "emotion or values".
