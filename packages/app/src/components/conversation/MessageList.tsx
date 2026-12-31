@@ -57,10 +57,14 @@ export function MessageList({
           ) === index;
         return (
           <div key={message.id !== -1 ? message.id : `streaming-${index}`}>
+            {/* Hidden, not dimmed, while the Meet card is up: a faint opener
+                behind the card read as a second thing to look at. It still
+                holds its space, so nothing jumps when it fades in. */}
             <div
+              aria-hidden={dimPartnerOpener && isFirstPartner ? true : undefined}
               className={
                 dimPartnerOpener && isFirstPartner
-                  ? 'pointer-events-none opacity-20 transition-opacity duration-1000 ease-out'
+                  ? 'pointer-events-none opacity-0 transition-opacity duration-1000 ease-out'
                   : 'opacity-100 transition-opacity duration-1000 ease-out'
               }
             >

@@ -108,11 +108,6 @@ export function IntroFocusCallout({ heading, body, focused, onDismiss }: IntroFo
           className="pointer-events-none absolute inset-0 rounded-2xl border border-[var(--intro-card-line)] bg-[var(--intro-card)]"
           style={{ opacity: focused ? 1 : 0, transition: fade }}
         />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-[7px] left-8 h-3.5 w-3.5 rotate-45 border-l border-t border-[var(--intro-card-line)] bg-[var(--intro-card)]"
-          style={{ opacity: focused ? 1 : 0, transition: fade }}
-        />
         <h2
           id={titleId}
           className="relative font-serif text-3xl text-[#2e2b25] dark:text-[#f2efe7]"
