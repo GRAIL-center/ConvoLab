@@ -20,6 +20,13 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2026-12-30: the partner's opening message is hidden until "Continue" on the Meet step (code, not yet live)
+
+- **What changed.** While the "Meet your partner" card is up, the partner's opening message is now fully hidden. Before, it showed faintly behind the card. It fades in when the participant presses Continue. The card's small pointer is gone, since there is nothing visible to point at. App only, `MessageList.tsx` and `IntroFocusCallout.tsx`.
+- **Why.** In a test run on 29 Dec the faint opener behind the card read as confusing: two things to look at at once.
+- **Affects.** Partner-opens study sessions, both arms. Participants from the 29 Dec 20:36 UTC deploy until this goes live saw the opener dimmed behind the card. The card's wording, the opener text and the 8-minute clock are unchanged.
+- **Live.** Not yet deployed.
+
 ## 2026-12-29 20:36: same deploy also carried app fixes, in-app email sign-in and security headers (code)
 
 - **What.** The deploy of main c60add0 also brought PR #350 (seven fixes from Android tester feedback), PR #306 (email sign-in screen for the phone app; hidden on the website because the Firebase settings are not in the build) and PR #292 (security headers on every response, with the content policy in report-only mode; safer link handling in chat messages and the site banner).
