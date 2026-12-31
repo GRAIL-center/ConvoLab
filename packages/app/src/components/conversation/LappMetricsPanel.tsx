@@ -261,24 +261,47 @@ const LAPP_ITEMS = [
   },
 ];
 
-function LappExplanation() {
+// The list takes whatever height the panel has left and spreads its four items
+// over it (#368), so they do not sit bunched at the top of a tall rail. `roomy`
+// is for the panel that shows nothing else: larger text, and a cap on the
+// height so the items do not drift far apart on a very tall window.
+function LappExplanation({ roomy = false }: { roomy?: boolean }) {
   return (
-    <div className="space-y-2 px-1">
+    <div className="flex min-h-0 flex-1 flex-col px-1">
       <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#77736b] dark:text-[#8c8880]">
         What LAPP Means
       </p>
-      <div className="space-y-2.5">
+      <div
+        className={`flex flex-1 flex-col justify-evenly ${
+          roomy ? 'mt-4 max-h-[40rem] gap-6' : 'mt-2 max-h-[26rem] gap-2.5'
+        }`}
+      >
         {LAPP_ITEMS.map((item, index) => (
-          <div key={`${item.letter}-${index}`} className="grid grid-cols-[24px_1fr] gap-3">
-            <div className="pt-0.5 font-serif text-base text-[#6e6a62] dark:text-[#9a968e]">
+          <div
+            key={`${item.letter}-${index}`}
+            className={`grid ${roomy ? 'grid-cols-[32px_1fr] gap-4' : 'grid-cols-[24px_1fr] gap-3'}`}
+          >
+            <div
+              className={`pt-0.5 font-serif text-[#6e6a62] dark:text-[#9a968e] ${
+                roomy ? 'text-2xl' : 'text-base'
+              }`}
+            >
               {item.letter}
               <div className="mt-1 h-px w-6 bg-[#d8d4ca] dark:bg-[#3a3834]" />
             </div>
             <div>
-              <p className="text-[13px] font-semibold text-[#282722] dark:text-[#dedbd4]">
+              <p
+                className={`font-semibold text-[#282722] dark:text-[#dedbd4] ${
+                  roomy ? 'text-base' : 'text-[13px]'
+                }`}
+              >
                 {item.label}
               </p>
-              <p className="mt-0.5 text-xs leading-5 text-[#6b675f] dark:text-[#9d9890]">
+              <p
+                className={`text-[#6b675f] dark:text-[#9d9890] ${
+                  roomy ? 'mt-1 text-sm leading-6' : 'mt-0.5 text-xs leading-5'
+                }`}
+              >
                 {item.desc}
               </p>
             </div>
@@ -296,14 +319,14 @@ export function LappMetricsPanel({ lappScores, variant = 'full' }: LappMetricsPa
   if (variant === 'explanation') {
     return (
       <div className="flex h-full flex-col overflow-y-auto px-7 py-7 text-[#1A1A1A] dark:text-[#EBEBEB]">
-        <LappExplanation />
+        <LappExplanation roomy />
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col overflow-y-auto px-6 py-5 text-[#1A1A1A] dark:text-[#EBEBEB]">
-      <div className="space-y-3.5">
+      <div className="flex flex-1 flex-col gap-3.5">
         <div className="px-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#77736b] dark:text-[#8c8880]">
             Conversation Health
