@@ -12,6 +12,11 @@
  * you on bureaucracy ... Can I share how I see it? I worry about ..." scored
  * Acknowledge 0 and Pivot 1.
  *
+ * Pivot mirrors the pre-analysis plan's LAPP rubric (Hanna, 30 Dec 2026): a
+ * request for the floor that leaves the partner space is the full mark, and
+ * asking and answering in the same message is a hollow pivot. The plan scores
+ * a whole conversation 0 to 3; this scores one message 0 to 5.
+ *
  * 0 means the step does not appear in this message. It is not a low grade: the
  * four steps are a sequence, and most messages do one or two of them. The panel
  * leaves a 0 out of that skill's average for the same reason.
@@ -35,11 +40,14 @@ export const LAPP_RUBRIC = [
   '- Going on to share a different view after acknowledging does not take it back. Only contradicting or dismissing the point just acknowledged does.',
   '- 0 when there is no acknowledgement in the message.',
   '',
-  'p = Pivot. Does the user signal that they would now like to share their own view, before sharing it?',
-  '- A pivot is a request for the floor or a signal of the turn: "Can I share how I see it?", "Would you be open to my take?", "Here is where I come at it differently".',
-  '- A question about the partner view is NOT a pivot. "What problems do you see with it?" or "Why do you think that?" scores p = 0 and is credited under Listen.',
-  '- 5: asks for the floor and stops there so the partner can answer, or asks and then shares after the partner has already invited it. 4: a clear, polite signal followed by the user view in the same message. 2: a bare transition word ("But", "Well", "Look") before the user view. 1: the signal is rhetorical or pushy ("Let me tell you how it really is").',
-  '- 0 when the user shares no view and makes no request, or shares a view with no signal at all. "The fact is ..." and "You always say that" are not signals: p = 0.',
+  'p = Pivot. Does the user ask for the floor before sharing their own view, and leave the partner a real chance to respond before taking it?',
+  '- A pivot is a request for the floor: "Can I offer my thoughts on this?", "Would you be open to hearing where I am coming from?", "Can I offer a different way of looking at it?".',
+  '- A question about the partner view is NOT a pivot. "What problems do you see with it?" or "Why do you think that?" scores p = 0 and is credited under Listen. The user own view is not a pivot either.',
+  '- This is a text conversation, so leaving space means the message ends on the request, or otherwise leaves the partner a real opportunity to answer before the user shares their view.',
+  '- Check this first: after the request, does the same message go on to give the user own view ("Can I share how I see it? I worry about ...")? Then it is a hollow pivot, because the partner had no chance to answer: p = 2, never higher, however polite the request.',
+  '- 5: a genuine request for the floor that leaves real space: the request is the last thing in the message and the user view is not in it. 1: the request is rhetorical or pushy ("Let me tell you how it really is").',
+  '- 0 when there is no request for the floor: the user shares no view, or shares a view with no request. A transition word ("But", "Well", "Look"), "The fact is ..." and "You always say that" are not requests: p = 0.',
+  '- When the partner has just agreed to hear the user view ("Sure, go ahead"), sharing it straight away is correct. That message contains no new request, so it scores p = 0, which is not a penalty.',
   '',
   'pe = Perspective. Does the user share their own view as their own, in first person, without presenting it as the only reasonable one?',
   '- "I feel", "I think", "I worry", "I wonder", "For me", "I see it" are first-person statements.',

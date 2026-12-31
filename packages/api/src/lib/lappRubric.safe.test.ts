@@ -10,6 +10,12 @@ describe('live LAPP scorer rubric (#365)', () => {
     expect(text).toContain('A question about the partner view is NOT a pivot');
   });
 
+  it('mirrors the pre-analysis plan on Pivot: asking and answering in one message is hollow', () => {
+    expect(text).toContain('it is a hollow pivot');
+    expect(text).toContain('p = 2, never higher');
+    expect(text).toContain('the request is the last thing in the message');
+  });
+
   it('defines Acknowledge the way the panel teaches it', () => {
     expect(text).toContain('name something real in what the partner said');
     expect(text).toContain('Acknowledging is not agreeing');
