@@ -20,6 +20,14 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2027-01-01 17:58: the login page offers email sign-in (code, build setting)
+
+- **Why.** Email sign-in (#306) was on main, but no production build carried the Firebase web settings, so the website offered Google sign-in only. Issue #373.
+- **What changed.** The website build now receives the Firebase web settings (PR #375), so `/login` shows an email and password form, "Create account" and "Forgot password?" next to "Continue with Google". The report-only content policy header lists the two Firebase sign-in hosts. From this deploy on, a build without the two Firebase values stops at its first step.
+- **What did not change.** The study pages (`/pilot`, `/study`) have no sign-in and are unchanged. No prompt, no scoring, no conversation code.
+- **Affects.** Visitors to `/login` on the website. No study session.
+- **Live.** Revision `convolab-api-00182-r45` (main c3d8f3a), 100% traffic from about 2027-01-01 17:58 UTC (1 Jan, 12:58 pm ET). The startup reconcile logged `reference_seed_unchanged`. No conversation was open at the deploy (last activity 17:31 UTC, page views only). The form was seen on the live page at phone, tablet and desktop widths. Not yet tested at the deploy: creating an account, the verification email, signing in and the password reset. Besides #375 the deploy carried docs and the Android version number only. Rollback target `convolab-api-00181-hkn`.
+
 ## 2026-12-31 16:54: the "What LAPP Means" list is spread over the left panel (code)
 
 - **Why.** Hanna, 31 Dec: in the left panel the four LAPP steps sat bunched at the top with the rest of the panel empty. Issue #368.
