@@ -368,7 +368,8 @@ Two things a store or test build needs that `app:build` does not do for you
   and `VITE_FIREBASE_APP_ID` values in `packages/app/.env.local` (not committed;
   names in `.env.example`; values from Firebase Console > Project settings >
   General > the Web app, or `firebase apps:sdkconfig WEB`). Without them the
-  build works but offers Google sign-in only. See #373.
+  build works but offers Google sign-in only. See #373. The website build gets
+  the same values from `cloudbuild.yaml` at deploy time.
 
 `app:build` also rewrites `android/capacitor.settings.gradle`, whose paths
 follow the installed Capacitor version; commit that change when it appears.
