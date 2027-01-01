@@ -347,6 +347,7 @@ rather than loaded from convolab.us, and it talks to the API at convolab.us.
 
 ```bash
 # From the repo root, after pnpm install
+pnpm -F @workspace/database generate && pnpm -F @workspace/database build   # after every pull
 pnpm -F @workspace/app app:build     # web build for the app + copy into ios/ and android/
 pnpm -F @workspace/app app:ios       # opens Xcode: pick an iPhone simulator, press Run
 pnpm -F @workspace/app app:android   # opens Android Studio: pick an emulator, press Run
@@ -355,6 +356,19 @@ pnpm -F @workspace/app app:android   # opens Android Studio: pick an emulator, p
 Always build with `app:build`, never plain `pnpm build`: it sets `VITE_NATIVE=1`
 (token sign-in instead of cookies) and `VITE_API_URL=https://convolab.us`. To
 point a test build at another server, set `VITE_API_URL` before running it.
+
+Two things a store or test build needs that `app:build` does not do for you
+(both found on the Android 1.0 (3) build, 31 Dec 2026):
+
+- **Rebuild the shared database package after every pull** (the first line
+  above). Otherwise `app:build` compiles against the files from before the pull
+  and can fail.
+- **Email sign-in needs the Firebase web config at build time.** Put the four
+  `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`
+  and `VITE_FIREBASE_APP_ID` values in `packages/app/.env.local` (not committed;
+  names in `.env.example`; values from Firebase Console > Project settings >
+  General > the Web app, or `firebase apps:sdkconfig WEB`). Without them the
+  build works but offers Google sign-in only. See #373.
 
 `app:build` also rewrites `android/capacitor.settings.gradle`, whose paths
 follow the installed Capacitor version; commit that change when it appears.
