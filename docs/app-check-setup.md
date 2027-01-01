@@ -5,16 +5,18 @@ starts. reCAPTCHA does not work inside the installed app. So the app uses
 **Firebase App Check** instead. The phone itself vouches that the request comes
 from our real app: **App Attest** on iPhone, **Play Integrity** on Android.
 
-**Status (11 Dec 2026).** Part 1 (the console steps) is done for both phones.
+**Status (26 Dec 2026).** Part 1 (the console steps) is done for both phones.
 The server check is live in production since 11 Dec (#286, revision
-`convolab-api-00166-qpw`). Part 2 (the native wiring) is in #301.
+`convolab-api-00166-qpw`). Part 2 (the native wiring) is in #301, merged.
+Both phones are tested.
 
 - **Android: done and tested.** A guest conversation on the emulator, using a
   registered debug token, started and ran on 11 Dec, 8:51 pm ET, with no
   `app_check_rejected` in the API logs.
-- **iPhone: wired up, not yet tested.** Still to do: run it in the simulator
-  with `VITE_APP_CHECK_DEBUG=1`, register that debug token (step 7), and test a
-  guest start.
+- **iPhone: done and tested.** A guest conversation in an iPhone 18 Pro
+  simulator, using a registered debug token, started and ran on 26 Dec 2026 at
+  22:14 UTC (build from `main` 43d3cd0), with no `app_check_rejected` in the
+  API logs. Not yet tried on a real iPhone or a TestFlight build.
 
 - **Both:** the App Check API is on for `convolab-490517`. Nothing is enforced
   in Firebase.
@@ -33,7 +35,9 @@ The server check is live in production since 11 Dec (#286, revision
   Integrity is registered for it, and Play Console is linked to the Cloud
   project. Play build 1.0 (2) passed a guest conversation on 12 Dec 2026. `google-services.json` is committed at `packages/app/android/app/`
   (#301). The first Play build came from #299. An emulator debug token is
-  registered (Anuj's emulator; delete it when that emulator goes).
+  registered (Anuj's emulator; delete it when that emulator goes). For the
+  iPhone, a simulator debug token is registered under ConvoLab iOS as "Lab
+  iPhone simulator (Hanna's Mac)"; delete it when iPhone testing is done.
 
 How it works:
 
