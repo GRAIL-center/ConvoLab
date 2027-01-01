@@ -20,7 +20,14 @@
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useTRPC } from '../api/trpc';
+import { muted, primaryButton, secondaryButton, serif, soft } from '../pages/practice/ui';
 import { type SafetyCategory, SupportScreen } from './interpersonal/SupportScreen';
+import { errorBox, insetBox, noticeBox, textField } from './shellUi';
+
+const formHeading = `${serif} text-[1.4rem] font-medium leading-tight tracking-[-0.015em]`;
+/** Two buttons side by side from sm; stacked full width on phones so neither label overflows. */
+const buttonRow = 'mt-6 flex flex-col-reverse gap-3 sm:flex-row';
+const rowButton = 'w-full px-5 sm:flex-1';
 
 export const ELABORATION_STEPS = [
   'Understanding your scenario',
@@ -182,26 +189,26 @@ export function CustomScenarioForm({
   if (elaborated) {
     return (
       <div>
-        <h3 className="text-xl font-bold text-gray-900">{elaborated.name}</h3>
-        <p className="mt-1 text-gray-600">Talking with: {elaborated.persona}</p>
+        <h3 className={formHeading}>{elaborated.name}</h3>
+        <p className={`mt-1 ${soft}`}>Talking with: {elaborated.persona}</p>
 
-        <div className="mt-4 rounded-md bg-purple-50 p-4">
-          <p className="text-sm text-purple-700">
+        <div className={`${insetBox} mt-4 p-4`}>
+          <p className={`text-sm ${soft}`}>
             Based on: "{description.slice(0, 100)}
             {description.length > 100 ? '...' : ''}"
           </p>
         </div>
 
-        <p className="mt-4 text-sm text-gray-600">
+        <p className={`mt-4 text-sm ${muted}`}>
           Ready to start? You'll practice with this partner while a coach provides guidance.
         </p>
 
-        <div className="mt-6 flex gap-3">
+        <div className={buttonRow}>
           <button
             type="button"
             onClick={reset}
             disabled={isConfirming}
-            className="flex-1 rounded-md border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-100"
+            className={`${secondaryButton} ${rowButton}`}
           >
             Try Again
           </button>
@@ -209,7 +216,7 @@ export function CustomScenarioForm({
             type="button"
             onClick={handleConfirm}
             disabled={isConfirming}
-            className="flex-1 rounded-md bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+            className={`${primaryButton} ${rowButton}`}
           >
             {isConfirming ? confirmingLabel : confirmLabel}
           </button>
@@ -225,18 +232,10 @@ export function CustomScenarioForm({
         category={safetyCategory}
         actions={
           <>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="w-full rounded-md border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 sm:flex-1"
-            >
+            <button type="button" onClick={onCancel} className={`${secondaryButton} ${rowButton}`}>
               Close
             </button>
-            <button
-              type="button"
-              onClick={clearSafety}
-              className="w-full rounded-md bg-[rgba(40,110,100,1)] px-4 py-3 font-medium text-white hover:bg-[rgba(30,90,82,1)] sm:flex-1"
-            >
+            <button type="button" onClick={clearSafety} className={`${primaryButton} ${rowButton}`}>
               Change my description
             </button>
           </>
@@ -249,43 +248,39 @@ export function CustomScenarioForm({
   if (refusalReason) {
     return (
       <div>
-        <h3 className="text-xl font-bold text-gray-900">Let's Try Something Else</h3>
+        <h3 className={formHeading}>Let's try something else</h3>
 
-        <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm text-amber-800">{refusalReason}</p>
+        <div className={`${noticeBox} mt-4`}>
+          <p>{refusalReason}</p>
         </div>
 
         <div className="mt-4">
-          <label htmlFor="description-revise" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="description-revise" className="mb-1.5 block text-sm font-medium">
             Revise your description:
           </label>
           <textarea
             id="description-revise"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-1 block min-h-[120px] w-full rounded-md border border-gray-400 bg-gray-50 p-3 shadow-sm focus:border-blue-500 focus:bg-white focus:ring-blue-500"
+            className={`${textField} min-h-[120px]`}
             maxLength={2000}
             disabled={isPending}
           />
-          <p className="mt-2 text-sm text-gray-500">
+          <p className={`mt-2 text-sm ${muted}`}>
             Try describing a realistic conversation you'd like to practice—like a difficult
             coworker, family member, or someone you need to have a tough talk with.
           </p>
         </div>
 
-        <div className="mt-6 flex gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 rounded-md border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50"
-          >
+        <div className={buttonRow}>
+          <button type="button" onClick={onCancel} className={`${secondaryButton} ${rowButton}`}>
             Cancel
           </button>
           <button
             type="button"
             onClick={elaborate}
             disabled={isPending || !canElaborate}
-            className="flex-1 rounded-md bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+            className={`${primaryButton} ${rowButton}`}
           >
             {isPending ? (
               <span>
@@ -304,14 +299,14 @@ export function CustomScenarioForm({
   // Initial state - description input
   return (
     <div>
-      <h3 className="text-xl font-bold text-gray-900">Describe Your Conversation Partner</h3>
-      <p className="mt-2 text-gray-600">
+      <h3 className={formHeading}>Describe your conversation partner</h3>
+      <p className={`mt-2 ${soft}`}>
         Tell us about the person you want to practice talking to. Be specific about their
         personality, your relationship, and the situation.
       </p>
 
       <div className="mt-4">
-        <label htmlFor="description-input" className="block text-sm font-medium text-gray-700">
+        <label htmlFor="description-input" className="mb-1.5 block text-sm font-medium">
           Who do you want to practice with?
         </label>
         <textarea
@@ -319,11 +314,11 @@ export function CustomScenarioForm({
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Example: My manager who micromanages everything and doesn't trust me to do my job. They constantly check in and question my decisions."
-          className="mt-1 block min-h-[120px] w-full rounded-md border border-gray-400 bg-gray-50 p-3 shadow-sm focus:border-blue-500 focus:bg-white focus:ring-blue-500"
+          className={`${textField} min-h-[120px]`}
           maxLength={2000}
           disabled={isPending}
         />
-        <div className="mt-1 flex justify-between text-xs text-gray-500">
+        <div className={`mt-1.5 flex justify-between text-xs ${muted}`}>
           <span>
             {description.length < 10 && description.length > 0
               ? `${10 - description.length} more characters needed`
@@ -334,26 +329,22 @@ export function CustomScenarioForm({
       </div>
 
       {error && (
-        <div className="mt-3 rounded-md bg-red-50 p-3">
-          <p className="text-center text-sm text-red-600">
+        <div className={`${errorBox} mt-3`}>
+          <p className="text-center">
             {error.message || 'Failed to create partner. Please try again.'}
           </p>
         </div>
       )}
 
-      <div className="mt-6 flex gap-3">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 rounded-md border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50"
-        >
+      <div className={buttonRow}>
+        <button type="button" onClick={onCancel} className={`${secondaryButton} ${rowButton}`}>
           Cancel
         </button>
         <button
           type="button"
           onClick={elaborate}
           disabled={isPending || !canElaborate}
-          className="flex-1 rounded-md bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+          className={`${primaryButton} ${rowButton}`}
         >
           {isPending ? (
             <span>
