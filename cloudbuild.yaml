@@ -36,8 +36,45 @@ substitutions:
   #     --substitutions=_TAG=$(git rev-parse HEAD),_VITE_RECAPTCHA_SITE_KEY=<site key>
   # See docs/recaptcha-setup.md.
   _VITE_RECAPTCHA_SITE_KEY: ''
+  # Firebase web config for email sign-in on the login page (#373). Vite
+  # inlines these into the static bundle; they are public client identifiers,
+  # not secrets, but we pass them at deploy time and keep them out of git.
+  # The project id and auth domain are derived from $PROJECT_ID below, so only
+  # two values are passed. Read them with:
+  #   firebase apps:sdkconfig WEB <web app id> --project convolab-490517
+  # (apiKey and appId in the output), then deploy with:
+  #   gcloud builds submit --project=convolab-490517 --config=cloudbuild.yaml \
+  #     --substitutions=_TAG=$(git rev-parse HEAD),_VITE_RECAPTCHA_SITE_KEY=<site key>,_VITE_FIREBASE_API_KEY=<apiKey>,_VITE_FIREBASE_APP_ID=<appId>
+  # A build without them would ship a login page with Google sign-in only and
+  # lock out everyone who signed up by email, so the first step refuses to
+  # build unless both are set. To build without email sign-in on purpose, pass
+  # _ALLOW_NO_EMAIL_SIGNIN=yes.
+  _VITE_FIREBASE_API_KEY: ''
+  _VITE_FIREBASE_APP_ID: ''
+  _ALLOW_NO_EMAIL_SIGNIN: 'no'
 
 steps:
+  - id: check-firebase-web-config
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        if [ -n "${_VITE_FIREBASE_API_KEY}" ] && [ -n "${_VITE_FIREBASE_APP_ID}" ]; then
+          echo "Firebase web config present: email sign-in will be in this build."
+          exit 0
+        fi
+        if [ "${_ALLOW_NO_EMAIL_SIGNIN}" = "yes" ]; then
+          echo "WARNING: building WITHOUT email sign-in (_ALLOW_NO_EMAIL_SIGNIN=yes)."
+          exit 0
+        fi
+        echo "ERROR: _VITE_FIREBASE_API_KEY and _VITE_FIREBASE_APP_ID are not both set."
+        echo "This build would remove email sign-in from the login page."
+        echo "Get the values with: firebase apps:sdkconfig WEB <web app id> --project $PROJECT_ID"
+        echo "and pass them in --substitutions (see the comment at the top of cloudbuild.yaml),"
+        echo "or pass _ALLOW_NO_EMAIL_SIGNIN=yes to build without email sign-in on purpose."
+        exit 1
+
   - id: build-image
     name: gcr.io/cloud-builders/docker
     args:
@@ -50,6 +87,14 @@ steps:
       - VITE_SITE_BANNER=${_VITE_SITE_BANNER}
       - --build-arg
       - VITE_RECAPTCHA_SITE_KEY=${_VITE_RECAPTCHA_SITE_KEY}
+      - --build-arg
+      - VITE_FIREBASE_API_KEY=${_VITE_FIREBASE_API_KEY}
+      - --build-arg
+      - VITE_FIREBASE_APP_ID=${_VITE_FIREBASE_APP_ID}
+      - --build-arg
+      - VITE_FIREBASE_PROJECT_ID=${PROJECT_ID}
+      - --build-arg
+      - VITE_FIREBASE_AUTH_DOMAIN=${PROJECT_ID}.firebaseapp.com
       - .
 
   - id: push-image

@@ -72,12 +72,18 @@ From the repo root, on the commit you want to ship:
 
 ```bash
 gcloud builds submit --project=convolab-490517 --config=cloudbuild.yaml \
-  --substitutions=_TAG=$(git rev-parse HEAD),_VITE_RECAPTCHA_SITE_KEY=6LcMwdstAAAAADFzrXQskk2v5dAMzQ52931gX6Tk
+  --substitutions=_TAG=$(git rev-parse HEAD),_VITE_RECAPTCHA_SITE_KEY=6LcMwdstAAAAADFzrXQskk2v5dAMzQ52931gX6Tk,_VITE_FIREBASE_API_KEY=<apiKey>,_VITE_FIREBASE_APP_ID=<appId>
 ```
 
 Pass `_VITE_RECAPTCHA_SITE_KEY` on **every** deploy (or set it as a default on
 the Cloud Build trigger, if one is used). Leaving it out builds a frontend with
 no checkbox, and Start fails closed in production.
+
+The two `_VITE_FIREBASE_*` values switch on email sign-in on the login page
+(#373). They are public client identifiers, kept out of git; read them with
+`firebase apps:sdkconfig WEB <web app id> --project convolab-490517`. The build
+stops at its first step if either is missing, because a build without them
+would remove email sign-in (`_ALLOW_NO_EMAIL_SIGNIN=yes` overrides that).
 
 ## 4. Verify
 
