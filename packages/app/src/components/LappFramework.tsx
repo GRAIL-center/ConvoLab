@@ -7,6 +7,8 @@
  * the other should not have to work out whether they are being told two
  * different things.
  */
+import { accent, muted, panel, serif } from '../pages/practice/ui';
+
 const LAPP_STEPS = [
   {
     letter: 'L',
@@ -40,17 +42,11 @@ export function LappFramework({
   className?: string;
 }) {
   return (
-    <section
-      className={`rounded-2xl border border-gray-200 bg-white p-6 sm:p-8
-                  dark:border-[rgba(255,255,255,0.09)] dark:bg-[rgba(38,38,38,0.6)] ${className}`}
-      aria-labelledby="lapp-heading"
-    >
-      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-400 dark:text-[#6B6B6B]">
-        {heading}
-      </p>
+    <section className={`${panel} p-6 sm:p-8 ${className}`} aria-labelledby="lapp-heading">
+      <p className={`text-[11px] font-medium uppercase tracking-[0.22em] ${accent}`}>{heading}</p>
       <h2
         id="lapp-heading"
-        className="mt-3 max-w-2xl text-lg font-semibold leading-7 text-gray-900 dark:text-[#EBEBEB]"
+        className={`${serif} mt-3 max-w-2xl text-[1.3rem] font-medium leading-[1.3] tracking-[-0.015em]`}
       >
         {intro}
       </h2>
@@ -60,20 +56,15 @@ export function LappFramework({
           <div key={step.title} className="grid grid-cols-[28px_1fr] gap-3">
             <dt aria-hidden="true">
               <span
-                className="font-serif text-lg leading-none text-[rgba(90,140,133,1)]
-                           dark:text-[rgba(160,200,194,0.9)]"
+                className={`${serif} text-xl font-medium leading-none text-[#328278] dark:text-[#8fb5ae]`}
               >
                 {step.letter}
               </span>
-              <span className="mt-1 block h-px w-6 bg-gray-200 dark:bg-[rgba(255,255,255,0.12)]" />
+              <span className="mt-1 block h-px w-6 bg-[#2f5a53]/20 dark:bg-white/[0.12]" />
             </dt>
             <dd>
-              <p className="text-sm font-semibold text-gray-900 dark:text-[#EBEBEB]">
-                {step.title}
-              </p>
-              <p className="mt-0.5 text-sm leading-6 text-gray-500 dark:text-[#A0A0A0]">
-                {step.body}
-              </p>
+              <p className="text-sm font-semibold">{step.title}</p>
+              <p className={`mt-0.5 text-sm leading-6 ${muted}`}>{step.body}</p>
             </dd>
           </div>
         ))}
