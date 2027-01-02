@@ -10,9 +10,25 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTRPC } from '../api/trpc';
+import {
+  accent,
+  muted,
+  panel,
+  primaryButton,
+  secondaryButton,
+  serif,
+  soft,
+} from '../pages/practice/ui';
 import { CustomScenarioForm, type ElaboratedScenario } from './CustomScenarioForm';
 import { BetaBadge } from './interpersonal/BetaBadge';
 import { presetAccess } from './presetAccess';
+import { cardInteraction, errorBox, insetBox } from './shellUi';
+
+/** Modal card: the landing panel, lifted off the dimmed page. */
+const modalCard = `${panel} w-full p-6 shadow-2xl sm:p-7`;
+/** Cancel / Start row: stacked full width on phones, right-aligned from sm. */
+const modalActions = 'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end';
+const modalButton = 'w-full sm:w-auto';
 
 interface Scenario {
   id: number | string;
@@ -42,7 +58,7 @@ function PresetPicker({
   selected: string | null;
   onSelect: (name: string) => void;
 }) {
-  if (isLoading) return <p className="text-[#A0A0A0] text-sm">Loading presets...</p>;
+  if (isLoading) return <p className={`mb-4 text-sm ${muted}`}>Loading presets...</p>;
   return (
     <div className="space-y-2 mb-4">
       {Array.isArray(presets) &&
@@ -52,14 +68,14 @@ function PresetPicker({
             type="button"
             aria-pressed={selected === preset.name}
             onClick={() => onSelect(preset.name)}
-            className={`w-full text-left px-4 py-3 rounded-xl border transition-all ${
+            className={`w-full rounded-xl border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#328278] dark:focus-visible:ring-[#eeeae1] ${
               selected === preset.name
-                ? 'border-[rgba(130,167,161,0.6)] dark:border-[rgba(134,199,194,0.5)] bg-[rgba(130,167,161,0.1)] dark:bg-[rgba(134,199,194,0.1)]'
-                : 'border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)] hover:border-[rgba(130,167,161,0.4)] dark:hover:border-[rgba(212,232,229,0.2)] hover:bg-[rgba(130,167,161,0.05)] dark:hover:bg-[rgba(212,232,229,0.04)]'
+                ? 'border-[#328278] bg-[#328278]/[0.08] dark:border-[#8fb5ae] dark:bg-[#8fb5ae]/[0.1]'
+                : 'border-black/15 hover:border-black/30 hover:bg-black/[0.03] dark:border-white/15 dark:hover:border-white/30 dark:hover:bg-white/[0.04]'
             }`}
           >
-            <div className="font-medium text-gray-900 dark:text-[#EBEBEB]">{preset.label}</div>
-            <div className="text-sm text-gray-500 dark:text-[#A0A0A0]">
+            <div className="font-medium">{preset.label}</div>
+            <div className={`text-sm ${muted}`}>
               {preset.quota.tokens.toLocaleString()} tokens
               {preset.description && ` — ${preset.description}`}
             </div>
@@ -119,7 +135,7 @@ function PresetModal({ scenario, canPickPreset, roleKnown, onClose }: PresetModa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-6 backdrop-blur-sm"
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
       role="dialog"
@@ -127,24 +143,18 @@ function PresetModal({ scenario, canPickPreset, roleKnown, onClose }: PresetModa
       aria-labelledby="modal-title"
       tabIndex={-1}
     >
-      <div
-        className="rounded-2xl shadow-2xl max-w-md w-full mx-4 p-6
-                      bg-white dark:bg-[rgba(40,40,40,0.98)]
-                      border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.12)]"
-      >
+      <div className={`${modalCard} max-w-md`}>
         <h3
           id="modal-title"
-          className="text-lg font-semibold text-gray-900 dark:text-[#EBEBEB] mb-1"
+          className={`${serif} mb-2 text-[1.4rem] font-medium leading-tight tracking-[-0.015em]`}
         >
           {scenario.name}
         </h3>
         {!roleKnown ? (
-          <p className="mb-5 text-sm text-gray-500 dark:text-[#A0A0A0]">Loading…</p>
+          <p className={`mb-5 text-sm ${muted}`}>Loading…</p>
         ) : canPickPreset ? (
           <>
-            <p className="text-sm text-gray-500 dark:text-[#A0A0A0] mb-4">
-              Choose a token quota for this conversation:
-            </p>
+            <p className={`mb-4 text-sm ${muted}`}>Choose a token quota for this conversation:</p>
             <PresetPicker
               presets={presets}
               isLoading={presetsLoading}
@@ -155,40 +165,26 @@ function PresetModal({ scenario, canPickPreset, roleKnown, onClose }: PresetModa
         ) : (
           <div className="mb-5">
             {scenario.description && (
-              <p className="text-sm text-gray-600 dark:text-[#B5B5B5] leading-relaxed">
-                {scenario.description}
-              </p>
+              <p className={`text-sm leading-relaxed ${soft}`}>{scenario.description}</p>
             )}
             <p className="mt-3 text-sm">
-              <span className="text-gray-400 dark:text-[#6B6B6B]">You'll talk with: </span>
-              <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-                {scenario.partnerPersona}
-              </span>
+              <span className={muted}>You'll talk with: </span>
+              <span className="font-semibold">{scenario.partnerPersona}</span>
             </p>
           </div>
         )}
 
-        {error && <p className="text-red-500 dark:text-[#FCA5A5] text-sm mb-4">{error}</p>}
+        {error && <p className={`${errorBox} mb-4`}>{error}</p>}
 
-        <div className="flex gap-3 justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm text-gray-600 dark:text-[#A0A0A0]
-                       hover:bg-[rgba(130,167,161,0.1)] dark:hover:bg-[rgba(212,232,229,0.06)]
-                       rounded-lg transition-colors"
-          >
+        <div className={modalActions}>
+          <button type="button" onClick={onClose} className={`${secondaryButton} ${modalButton}`}>
             Cancel
           </button>
           <button
             type="button"
             onClick={handleStart}
             disabled={!roleKnown || (canPickPreset && !selectedPreset) || startSession.isPending}
-            className="px-4 py-2 text-sm font-medium rounded-lg transition-all
-                       bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
-                       text-[rgba(40,90,80,1)] dark:text-[#EBEBEB]
-                       hover:bg-[rgba(130,167,161,0.35)] dark:hover:bg-[rgba(212,232,229,0.2)]
-                       disabled:opacity-40 disabled:cursor-not-allowed"
+            className={`${primaryButton} ${modalButton}`}
           >
             {startSession.isPending ? 'Starting...' : 'Start conversation'}
           </button>
@@ -276,7 +272,7 @@ function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenar
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-6 backdrop-blur-sm"
       onClick={handleBackdropClick}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
       role="dialog"
@@ -284,11 +280,7 @@ function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenar
       aria-labelledby="custom-modal-title"
       tabIndex={-1}
     >
-      <div
-        className="rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6
-                      bg-white dark:bg-[rgba(40,40,40,0.98)]
-                      border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.12)]"
-      >
+      <div className={`${modalCard} max-w-lg`}>
         {!confirmedScenario ? (
           <CustomScenarioForm
             onConfirm={handleConfirm}
@@ -298,23 +290,14 @@ function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenar
           />
         ) : (
           <>
-            <div
-              className="mb-4 rounded-xl bg-[rgba(134,199,194,0.1)] dark:bg-[rgba(134,199,194,0.08)]
-                            border border-[rgba(134,199,194,0.3)] dark:border-[rgba(134,199,194,0.2)] p-4"
-            >
-              <p className="text-xs text-[rgba(60,140,130,1)] dark:text-[rgba(134,199,194,0.8)] font-medium mb-1">
-                Your conversation partner:
-              </p>
-              <p className="text-sm font-semibold text-gray-900 dark:text-[#EBEBEB]">
-                {confirmedScenario.elaborated.name}
-              </p>
-              <p className="text-sm text-gray-600 dark:text-[#B5B5B5] mt-1">
-                {confirmedScenario.elaborated.persona}
-              </p>
+            <div className={`${insetBox} mb-4 p-4`}>
+              <p className={`mb-1 text-xs font-medium ${accent}`}>Your conversation partner:</p>
+              <p className="text-sm font-semibold">{confirmedScenario.elaborated.name}</p>
+              <p className={`mt-1 text-sm ${soft}`}>{confirmedScenario.elaborated.persona}</p>
               <button
                 type="button"
                 onClick={handleBack}
-                className="mt-2 text-xs text-[rgba(60,140,130,1)] dark:text-[rgba(134,199,194,0.8)] hover:underline"
+                className={`mt-2 min-h-10 text-sm font-medium ${accent} underline-offset-4 hover:underline`}
               >
                 Edit description
               </button>
@@ -322,9 +305,7 @@ function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenar
 
             {canPickPreset && (
               <>
-                <p className="text-sm text-gray-600 dark:text-[#A0A0A0] mb-2">
-                  Choose a token quota:
-                </p>
+                <p className={`mb-2 text-sm ${muted}`}>Choose a token quota:</p>
                 <PresetPicker
                   presets={presets}
                   isLoading={presetsLoading}
@@ -334,15 +315,13 @@ function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenar
               </>
             )}
 
-            {error && <p className="text-red-500 dark:text-[#FCA5A5] text-sm mb-4">{error}</p>}
+            {error && <p className={`${errorBox} mb-4`}>{error}</p>}
 
-            <div className="flex gap-3 justify-end">
+            <div className={modalActions}>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm text-gray-600 dark:text-[#A0A0A0]
-                           hover:bg-[rgba(130,167,161,0.1)] dark:hover:bg-[rgba(212,232,229,0.06)]
-                           rounded-lg transition-colors"
+                className={`${secondaryButton} ${modalButton}`}
               >
                 Cancel
               </button>
@@ -352,11 +331,7 @@ function CustomScenarioModal({ canPickPreset, roleKnown, onClose }: CustomScenar
                 disabled={
                   !roleKnown || (canPickPreset && !selectedPreset) || startSession.isPending
                 }
-                className="px-4 py-2 text-sm font-medium rounded-lg transition-all
-                           bg-[rgba(130,167,161,0.25)] dark:bg-[rgba(212,232,229,0.15)]
-                           text-[rgba(40,90,80,1)] dark:text-[#EBEBEB]
-                           hover:bg-[rgba(130,167,161,0.35)] dark:hover:bg-[rgba(212,232,229,0.2)]
-                           disabled:opacity-40 disabled:cursor-not-allowed"
+                className={`${primaryButton} ${modalButton}`}
               >
                 {startSession.isPending ? 'Starting...' : 'Start conversation'}
               </button>
@@ -373,24 +348,15 @@ function ScenarioCard({ scenario, onSelect }: { scenario: Scenario; onSelect: ()
     <button
       type="button"
       onClick={onSelect}
-      className="text-left rounded-2xl p-6 transition-all group
-                 bg-white dark:bg-[rgba(40,40,40,0.9)]
-                 border border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.1)]
-                 hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.25)]
-                 hover:shadow-md dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.4)]
-                 shadow-sm"
+      className={`${panel} ${cardInteraction} flex h-full flex-col p-6 text-left`}
     >
-      <h3 className="text-base font-semibold text-gray-900 dark:text-[#EBEBEB]">{scenario.name}</h3>
-      <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] line-clamp-2 leading-relaxed">
-        {scenario.description}
-      </p>
-      <div className="mt-4 flex items-baseline gap-2 text-sm">
-        <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
-          You'll talk with:
-        </span>
-        <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-          {scenario.partnerPersona}
-        </span>
+      <h3 className={`${serif} text-[1.2rem] font-medium leading-snug tracking-[-0.015em]`}>
+        {scenario.name}
+      </h3>
+      <p className={`mt-2 line-clamp-2 text-sm leading-relaxed ${muted}`}>{scenario.description}</p>
+      <div className="mt-auto flex items-baseline gap-2 pt-4 text-sm">
+        <span className={`whitespace-nowrap ${muted}`}>You'll talk with:</span>
+        <span className={`font-semibold ${accent}`}>{scenario.partnerPersona}</span>
       </div>
     </button>
   );
@@ -411,19 +377,15 @@ export function ScenarioList() {
   const roleKnown = access !== 'unknown';
 
   if (isLoading) {
-    return <p className="text-gray-500 dark:text-[#A0A0A0]">Loading scenarios...</p>;
+    return <p className={muted}>Loading scenarios...</p>;
   }
 
   if (isError) {
-    return (
-      <p className="text-red-500 dark:text-[#FCA5A5]">
-        Error loading scenarios. Please try again later.
-      </p>
-    );
+    return <p className={errorBox}>Error loading scenarios. Please try again later.</p>;
   }
 
   if (!scenarios || !Array.isArray(scenarios) || scenarios.length === 0) {
-    return <p className="text-gray-500 dark:text-[#A0A0A0]">No scenarios available.</p>;
+    return <p className={`${panel} p-6 text-center ${muted}`}>No scenarios available.</p>;
   }
 
   const all = scenarios as Scenario[];
@@ -445,26 +407,17 @@ export function ScenarioList() {
         <button
           type="button"
           onClick={() => setShowCustomModal(true)}
-          className="text-left rounded-2xl p-6 transition-all
-                     bg-[rgba(130,167,161,0.08)] dark:bg-[rgba(212,232,229,0.05)]
-                     border border-[rgba(130,167,161,0.3)] dark:border-[rgba(212,232,229,0.15)]
-                     hover:border-[rgba(130,167,161,0.5)] dark:hover:border-[rgba(212,232,229,0.3)]
-                     hover:bg-[rgba(130,167,161,0.12)] dark:hover:bg-[rgba(212,232,229,0.08)]
-                     shadow-sm"
+          className={`${cardInteraction} flex h-full flex-col rounded-2xl border border-dashed border-[#328278]/40 bg-[#328278]/[0.05] p-6 text-left dark:border-white/20 dark:bg-white/[0.03]`}
         >
-          <h2 className="text-base font-semibold text-gray-800 dark:text-[#EBEBEB]">
-            Create Your Own
+          <h2 className={`${serif} text-[1.2rem] font-medium leading-snug tracking-[-0.015em]`}>
+            Create your own
           </h2>
-          <p className="mt-2 text-sm text-gray-500 dark:text-[#A0A0A0] leading-relaxed">
+          <p className={`mt-2 text-sm leading-relaxed ${muted}`}>
             Describe any conversation partner you want to practice with.
           </p>
-          <div className="mt-4 flex items-baseline gap-2 text-sm">
-            <span className="text-gray-400 dark:text-[#6B6B6B] whitespace-nowrap">
-              You'll talk with:
-            </span>
-            <span className="font-semibold text-gray-700 dark:text-[#B5B5B5]">
-              Anyone you need to talk to
-            </span>
+          <div className="mt-auto flex items-baseline gap-2 pt-4 text-sm">
+            <span className={`whitespace-nowrap ${muted}`}>You'll talk with:</span>
+            <span className={`font-semibold ${accent}`}>Anyone you need to talk to</span>
           </div>
         </button>
       </div>
@@ -475,11 +428,11 @@ export function ScenarioList() {
         <section aria-labelledby="home-personal-conversations" className="mt-10">
           <h3
             id="home-personal-conversations"
-            className="text-lg font-semibold text-gray-900 dark:text-[#EBEBEB]"
+            className={`${serif} text-[1.35rem] font-medium tracking-[-0.015em]`}
           >
             Personal conversations <BetaBadge className="ml-1" />
           </h3>
-          <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-[#A0A0A0]">
+          <p className={`mt-1 mb-5 text-sm ${muted}`}>
             A friend, a partner, a parent, a boss. Practice a hard conversation from your own life.
             This is new, and we're still improving it.
           </p>
