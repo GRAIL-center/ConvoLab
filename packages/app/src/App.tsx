@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createTRPCClient, httpBatchLink } from '@trpc/client';
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import type { AppRouter } from './api/trpc';
 import { TRPCProvider, useTRPC } from './api/trpc';
 import { FeedbackButton } from './components/FeedbackButton';
@@ -22,6 +22,7 @@ import { Invite } from './pages/Invite';
 import LoginPage from './pages/Login';
 import { PilotLanding } from './pages/PilotLanding';
 import { PracticeLanding } from './pages/PracticeLanding';
+import { textLink } from './pages/practice/ui';
 import { PrivacyPolicy } from './pages/privacy/PrivacyPolicy';
 import { InvitationDetail } from './pages/research/InvitationDetail';
 import { InvitationList } from './pages/research/InvitationList';
@@ -155,39 +156,30 @@ export function App() {
             <Route
               path="*"
               element={
-                <div className="min-h-screen bg-[#F5F5F4] dark:bg-[#1A1A1A]">
+                <div className="min-h-screen bg-[#f7faf9] text-[#1a1916] antialiased [font-family:Inter,ui-sans-serif,system-ui,sans-serif] dark:bg-[#11110f] dark:text-[#f2efe7]">
                   {siteBanner && (
                     <SiteBanner
                       text={siteBanner}
                       className="bg-amber-300 px-4 py-2 text-center text-sm font-medium text-black [&_a]:underline [&_a]:hover:text-amber-700"
                     />
                   )}
-                  <header
-                    className="bg-white/95 dark:bg-[rgba(30,30,30,0.95)] backdrop-blur-sm
-                                     border-b border-[rgba(130,167,161,0.2)] dark:border-[rgba(212,232,229,0.08)]
-                                     sticky top-0 z-10 pt-[env(safe-area-inset-top)]"
-                  >
-                    {/*
-                      ── HEADER HEIGHT ──────────────────────────────
-                      py-4 = top/bottom padding → increase to py-5/py-6 to make taller
-                      px-10/px-16 = side padding
-                    */}
-                    <div className="flex items-center justify-between px-8 py-4 sm:px-10 lg:px-16">
-                      <div>
-                        {/* HEADER TITLE SIZE → currently text-2xl, try text-3xl to go bigger */}
-                        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-[#EBEBEB]">
-                          Conversation Coach
-                        </h1>
-                        {/* HEADER SUBTITLE SIZE → currently text-sm, try text-base to go bigger */}
-                        <p className="text-sm text-gray-500 dark:text-[#A0A0A0] mt-0.5">
-                          Practice difficult conversations with AI guidance
-                        </p>
-                      </div>
+                  {/* Same bar as the landing page's PracticeNav in its scrolled state. */}
+                  <header className="sticky top-0 z-30 border-b border-black/[0.08] bg-[#f7faf9]/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/[0.08] dark:bg-[#11110f]/85">
+                    <nav
+                      className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 sm:px-10"
+                      aria-label="Main"
+                    >
+                      <Link to="/" className={`inline-flex items-center gap-2.5 ${textLink}`}>
+                        <img src="/convolab-logo.svg" alt="" className="h-6 w-6" />
+                        <span className="text-[1.05rem] font-semibold tracking-[-0.02em]">
+                          ConvoLab
+                        </span>
+                      </Link>
                       <div className="flex items-center gap-2">
                         <ThemeToggle />
                         <UserMenu />
                       </div>
-                    </div>
+                    </nav>
                   </header>
                   <main>
                     <Routes>

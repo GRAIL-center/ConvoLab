@@ -9,8 +9,23 @@ import {
 } from '../components/CustomScenarioForm';
 import { SupportScreen } from '../components/interpersonal/SupportScreen';
 import { SignOutConfirmDialog } from '../components/SignOutConfirmDialog';
+import { errorBox, insetBox, noticeBox, textField } from '../components/shellUi';
 import { apiUrl } from '../lib/apiUrl';
 import { clearAuthToken, nativeAuthHeaders, setAuthToken } from '../lib/authToken';
+import {
+  accent,
+  muted,
+  panel,
+  primaryButton,
+  secondaryButton,
+  serif,
+  soft,
+  textLink,
+} from './practice/ui';
+
+const pageWrap = 'mx-auto w-full max-w-lg px-6 py-12 sm:py-16';
+const cardHeading = `${serif} text-[clamp(1.5rem,3vw,1.9rem)] font-medium leading-[1.15] tracking-[-0.02em]`;
+const statusCard = `${panel} p-6 text-center sm:p-8`;
 
 export function Invite() {
   const { token } = useParams<{ token: string }>();
@@ -65,10 +80,10 @@ export function Invite() {
 
   if (!token) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-12">
-        <div className="rounded-lg bg-red-50 p-6 text-center">
-          <h2 className="text-lg font-medium text-red-800">Invalid Link</h2>
-          <p className="mt-2 text-red-600">No invitation token provided.</p>
+      <div className={pageWrap}>
+        <div className={statusCard}>
+          <h2 className={cardHeading}>Invalid link</h2>
+          <p className={`mt-2 ${muted}`}>No invitation token provided.</p>
         </div>
       </div>
     );
@@ -76,18 +91,18 @@ export function Invite() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-12">
-        <div className="text-center text-gray-500">Loading invitation...</div>
+      <div className={pageWrap}>
+        <div className={`text-center ${muted}`}>Loading invitation...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-12">
-        <div className="rounded-lg bg-red-50 p-6 text-center">
-          <h2 className="text-lg font-medium text-red-800">Invalid Invitation</h2>
-          <p className="mt-2 text-red-600">This invitation is invalid or has expired.</p>
+      <div className={pageWrap}>
+        <div className={statusCard}>
+          <h2 className={cardHeading}>Invalid invitation</h2>
+          <p className={`mt-2 ${muted}`}>This invitation is invalid or has expired.</p>
         </div>
       </div>
     );
@@ -143,32 +158,30 @@ export function Invite() {
   };
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12">
-      <div className="rounded-lg bg-white p-6 shadow-lg">
+    <div className={pageWrap}>
+      <div className={`${panel} p-6 sm:p-8`}>
         {invitation.scenario ? (
           <>
-            <h1 className="text-2xl font-bold text-gray-900">{invitation.scenario.name}</h1>
-            <p className="mt-2 text-gray-600">{invitation.scenario.description}</p>
+            <h1 className={cardHeading}>{invitation.scenario.name}</h1>
+            <p className={`mt-2 ${soft}`}>{invitation.scenario.description}</p>
 
-            <div className="mt-4 rounded-md bg-gray-50 p-4">
-              <h3 className="text-sm font-medium text-gray-700">You'll be talking with:</h3>
-              <p className="mt-1 text-gray-600">{invitation.scenario.partnerPersona}</p>
+            <div className={`${insetBox} mt-4 p-4`}>
+              <h3 className={`text-sm font-medium ${muted}`}>You'll be talking with:</h3>
+              <p className={`mt-1 font-semibold ${accent}`}>{invitation.scenario.partnerPersona}</p>
             </div>
           </>
         ) : hasExistingPartner ? (
           // Show existing custom partner (already created)
           <>
-            <h1 className="text-2xl font-bold text-gray-900">Your Conversation Partner</h1>
-            <div className="mt-4 rounded-md bg-purple-50 p-4">
-              <h3 className="font-medium text-purple-900">
-                {invitation.existingCustomPartner!.persona}
-              </h3>
-              <p className="mt-2 text-sm text-purple-700">
+            <h1 className={cardHeading}>Your conversation partner</h1>
+            <div className={`${insetBox} mt-4 p-4`}>
+              <h3 className="font-medium">{invitation.existingCustomPartner!.persona}</h3>
+              <p className={`mt-2 text-sm ${soft}`}>
                 Based on: "{invitation.existingCustomPartner!.description.slice(0, 100)}
                 {invitation.existingCustomPartner!.description.length > 100 ? '...' : ''}"
               </p>
             </div>
-            <p className="mt-4 text-sm text-gray-600">
+            <p className={`mt-4 text-sm ${muted}`}>
               Your conversation partner is ready. Continue where you left off.
             </p>
           </>
@@ -176,15 +189,15 @@ export function Invite() {
           elaborationPreview ? (
             // Show preview after elaboration
             <>
-              <h1 className="text-2xl font-bold text-gray-900">{elaborationPreview.name}</h1>
-              <p className="mt-1 text-gray-600">Talking with: {elaborationPreview.persona}</p>
-              <div className="mt-4 rounded-md bg-purple-50 p-4">
-                <p className="text-sm text-purple-700">
+              <h1 className={cardHeading}>{elaborationPreview.name}</h1>
+              <p className={`mt-1 ${soft}`}>Talking with: {elaborationPreview.persona}</p>
+              <div className={`${insetBox} mt-4 p-4`}>
+                <p className={`text-sm ${soft}`}>
                   Based on: "{customDescription.slice(0, 100)}
                   {customDescription.length > 100 ? '...' : ''}"
                 </p>
               </div>
-              <p className="mt-4 text-sm text-gray-600">
+              <p className={`mt-4 text-sm ${muted}`}>
                 Ready to start? You'll practice with this partner while a coach provides guidance.
               </p>
             </>
@@ -195,27 +208,27 @@ export function Invite() {
                 <SupportScreen category={safetyCategory} />
               ) : (
                 <>
-                  <h1 className="text-2xl font-bold text-gray-900">Let's Try Something Else</h1>
-                  <div className="mt-4 rounded-md bg-amber-50 border border-amber-200 p-4">
-                    <p className="text-sm text-amber-800">{refusalReason}</p>
+                  <h1 className={cardHeading}>Let's try something else</h1>
+                  <div className={`${noticeBox} mt-4`}>
+                    <p>{refusalReason}</p>
                   </div>
                 </>
               )}
               <div className="mt-4">
-                <label htmlFor="description" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="description" className="mb-1.5 block text-sm font-medium">
                   Revise your description:
                 </label>
                 <textarea
                   id="description"
                   value={customDescription}
                   onChange={(e) => setCustomDescription(e.target.value)}
-                  className="mt-1 block w-full rounded-md border border-gray-400 bg-gray-50 shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white min-h-[120px] p-3"
+                  className={`${textField} min-h-[120px]`}
                   maxLength={2000}
                   disabled={isElaborating}
                   // biome-ignore lint/a11y/noAutofocus: Intentional UX for form input
                   autoFocus
                 />
-                <p className="mt-2 text-sm text-gray-500">
+                <p className={`mt-2 text-sm ${muted}`}>
                   Try describing a realistic conversation you'd like to practice—like a difficult
                   coworker, family member, or someone you need to have a tough talk with.
                 </p>
@@ -224,16 +237,14 @@ export function Invite() {
           ) : (
             // Show description input
             <>
-              <h1 className="text-2xl font-bold text-gray-900">
-                Describe Your Conversation Partner
-              </h1>
-              <p className="mt-2 text-gray-600">
+              <h1 className={cardHeading}>Describe your conversation partner</h1>
+              <p className={`mt-2 ${soft}`}>
                 Tell us about the person you want to practice talking to. Be specific about their
                 personality, your relationship, and the situation.
               </p>
 
               <div className="mt-4">
-                <label htmlFor="description" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="description" className="mb-1.5 block text-sm font-medium">
                   Who do you want to practice with?
                 </label>
                 <textarea
@@ -241,13 +252,13 @@ export function Invite() {
                   value={customDescription}
                   onChange={(e) => setCustomDescription(e.target.value)}
                   placeholder="Example: My manager who micromanages everything and doesn't trust me to do my job. They constantly check in and question my decisions."
-                  className="mt-1 block w-full rounded-md border border-gray-400 bg-gray-50 shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white min-h-[120px] p-3"
+                  className={`${textField} min-h-[120px]`}
                   maxLength={2000}
                   disabled={isElaborating}
                   // biome-ignore lint/a11y/noAutofocus: Intentional UX for form input
                   autoFocus
                 />
-                <div className="mt-1 flex justify-between text-xs text-gray-500">
+                <div className={`mt-1.5 flex justify-between text-xs ${muted}`}>
                   <span>
                     {customDescription.length < 10 && customDescription.length > 0
                       ? `${10 - customDescription.length} more characters needed`
@@ -260,21 +271,23 @@ export function Invite() {
           )
         ) : (
           <>
-            <h1 className="text-2xl font-bold text-gray-900">Conversation Practice</h1>
-            <p className="mt-2 text-gray-600">You've been invited to practice conversations.</p>
+            <h1 className={cardHeading}>Conversation practice</h1>
+            <p className={`mt-2 ${soft}`}>You've been invited to practice conversations.</p>
           </>
         )}
 
-        <div className="mt-6 flex items-center justify-between rounded-md bg-blue-50 px-4 py-3">
-          <span className="text-sm text-blue-700">{invitation.quota.label || 'Token quota'}</span>
-          <span className="font-medium text-blue-900">
+        <div
+          className={`${insetBox} mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3`}
+        >
+          <span className={`text-sm ${muted}`}>{invitation.quota.label || 'Token quota'}</span>
+          <span className="font-medium">
             {invitation.quota.remaining.toLocaleString()} /{' '}
             {invitation.quota.total.toLocaleString()} tokens
           </span>
         </div>
 
         {invitation.claimed && (
-          <div className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+          <div className={`${noticeBox} mt-4`}>
             This invitation has already been claimed. You can continue your conversation.
           </div>
         )}
@@ -286,7 +299,7 @@ export function Invite() {
             type="button"
             onClick={handleContinueExisting}
             disabled={invitation.quota.remaining === 0}
-            className="mt-6 w-full rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            className={`${primaryButton} mt-6 w-full`}
           >
             {invitation.quota.remaining === 0 ? 'No quota remaining' : 'Continue Conversation'}
           </button>
@@ -296,7 +309,7 @@ export function Invite() {
             type="button"
             onClick={handleCreatePartner}
             disabled={isElaborating || !canElaborate}
-            className="mt-6 w-full rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            className={`${primaryButton} mt-6 w-full`}
           >
             {isElaborating ? (
               <span>
@@ -311,12 +324,12 @@ export function Invite() {
           </button>
         ) : isCustomScenario && elaborationPreview ? (
           // Custom scenario: second step - confirm or retry
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
             <button
               type="button"
               onClick={handleTryAgain}
               disabled={claimMutation.isPending}
-              className="flex-1 rounded-md border border-gray-300 px-4 py-3 text-gray-700 font-medium hover:bg-gray-50 disabled:bg-gray-100 disabled:cursor-not-allowed"
+              className={`${secondaryButton} w-full px-5 sm:flex-1`}
             >
               Try Again
             </button>
@@ -324,7 +337,7 @@ export function Invite() {
               type="button"
               onClick={handleStartConversation}
               disabled={claimMutation.isPending || invitation.quota.remaining === 0}
-              className="flex-1 rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              className={`${primaryButton} w-full px-5 sm:flex-1`}
             >
               {claimMutation.isPending ? 'Starting...' : 'Start Conversation'}
             </button>
@@ -335,7 +348,7 @@ export function Invite() {
             type="button"
             onClick={handleStartConversation}
             disabled={claimMutation.isPending || invitation.quota.remaining === 0}
-            className="mt-6 w-full rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            className={`${primaryButton} mt-6 w-full`}
           >
             {claimMutation.isPending
               ? 'Starting...'
@@ -347,33 +360,36 @@ export function Invite() {
 
         {/* Error messages */}
         {elaborationError && (
-          <div className="mt-3 rounded-md bg-red-50 p-3">
-            <p className="text-center text-sm text-red-600">
+          <div className={`${errorBox} mt-3`}>
+            <p className="text-center">
               {elaborationError.message || 'Failed to create partner. Please try again.'}
             </p>
           </div>
         )}
         {claimMutation.error && (
-          <div className="mt-3 rounded-md bg-red-50 p-3">
-            <p className="text-center text-sm text-red-600">
+          <div className={`${errorBox} mt-3`}>
+            <p className="text-center">
               {claimMutation.error.message || 'Failed to start conversation. Please try again.'}
             </p>
           </div>
         )}
 
-        <div className="mt-6 border-t pt-4 space-y-2">
-          <p className="text-center text-sm text-gray-500">
+        <div className="mt-6 space-y-2 border-t border-black/[0.08] pt-4 dark:border-white/[0.08]">
+          <p className={`text-center text-sm ${muted}`}>
             Want to save your progress?{' '}
-            <Link to="/login" className="text-blue-600 hover:underline">
+            <Link
+              to="/login"
+              className={`font-medium ${accent} underline-offset-4 hover:underline ${textLink}`}
+            >
               Sign in
             </Link>
           </p>
           {isGuest && (
-            <p className="text-center text-xs text-gray-400">
+            <p className={`text-center text-xs ${muted}`}>
               <button
                 type="button"
                 onClick={() => setShowSignOutConfirm(true)}
-                className="hover:text-gray-600 underline"
+                className={`underline ${textLink}`}
               >
                 Sign out
               </button>{' '}

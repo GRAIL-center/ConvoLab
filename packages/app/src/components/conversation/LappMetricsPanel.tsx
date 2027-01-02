@@ -54,26 +54,6 @@ function scoreToPercent(score: number): number {
   return Math.round((score / 5) * 100);
 }
 
-function getCompositeStatus(avg: { l: number; a: number; p: number; pe: number }) {
-  const scored = [avg.l, avg.a, avg.p, avg.pe].filter((v) => v > 0);
-  if (scored.length === 0)
-    return {
-      label: 'Just starting',
-      color: 'text-[#6B6B6B] dark:text-[#858585]',
-    };
-  const composite = scored.reduce((a, b) => a + b, 0) / scored.length;
-  if (composite >= 4) return { label: 'Going well', color: 'text-[#16a34a] dark:text-[#4ade80]' };
-  if (composite >= 2.5)
-    return {
-      label: 'Some friction',
-      color: 'text-[#ca8a04] dark:text-[#facc15]',
-    };
-  return {
-    label: 'Under pressure',
-    color: 'text-[#ea580c] dark:text-[#fb923c]',
-  };
-}
-
 function getMostRecentTone(scores: Map<string, LappScore>): Tone | null {
   const entries = [...scores.values()];
   if (entries.length === 0) return null;
@@ -101,6 +81,20 @@ const TONE_COLORS: Record<Tone, { bg: string; text: string; dot: string }> = {
     text: 'text-[#9a3412] dark:text-[#fb923c]',
     dot: 'bg-[#ea580c]',
   },
+};
+
+// The orb shows the same thing as the word beside it: the tone of the last
+// reply. It used to follow a separate grade built from the four skill scores,
+// so "Constructive" could sit over "Some friction" (#365).
+const ORB_BY_TONE: Record<Tone | 'none', string> = {
+  none: 'border-[#8f948e] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#a5a7a0_30%,#54564f_68%,#24241f_100%)]',
+  neutral:
+    'border-[#8f948e] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#a5a7a0_30%,#54564f_68%,#24241f_100%)]',
+  constructive:
+    'border-[#60c990] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#75d79d_28%,#2c8b5d_62%,#123a2a_100%)]',
+  warm: 'border-[#5fbfb4] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#6fcfc4_28%,#2a8279_62%,#123532_100%)]',
+  tense:
+    'border-[#f97316] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#fb923c_32%,#9a3412_70%,#30170c_100%)]',
 };
 
 const TONE_LABELS: Record<Tone, string> = {
@@ -267,24 +261,47 @@ const LAPP_ITEMS = [
   },
 ];
 
-function LappExplanation() {
+// The list takes whatever height the panel has left and spreads its four items
+// over it (#368), so they do not sit bunched at the top of a tall rail. `roomy`
+// is for the panel that shows nothing else: larger text, and a cap on the
+// height so the items do not drift far apart on a very tall window.
+function LappExplanation({ roomy = false }: { roomy?: boolean }) {
   return (
-    <div className="space-y-2 px-1">
+    <div className="flex min-h-0 flex-1 flex-col px-1">
       <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#77736b] dark:text-[#8c8880]">
         What LAPP Means
       </p>
-      <div className="space-y-2.5">
+      <div
+        className={`flex flex-1 flex-col justify-evenly ${
+          roomy ? 'mt-4 max-h-[40rem] gap-6' : 'mt-2 max-h-[26rem] gap-2.5'
+        }`}
+      >
         {LAPP_ITEMS.map((item, index) => (
-          <div key={`${item.letter}-${index}`} className="grid grid-cols-[24px_1fr] gap-3">
-            <div className="pt-0.5 font-serif text-base text-[#6e6a62] dark:text-[#9a968e]">
+          <div
+            key={`${item.letter}-${index}`}
+            className={`grid ${roomy ? 'grid-cols-[32px_1fr] gap-4' : 'grid-cols-[24px_1fr] gap-3'}`}
+          >
+            <div
+              className={`pt-0.5 font-serif text-[#6e6a62] dark:text-[#9a968e] ${
+                roomy ? 'text-2xl' : 'text-base'
+              }`}
+            >
               {item.letter}
               <div className="mt-1 h-px w-6 bg-[#d8d4ca] dark:bg-[#3a3834]" />
             </div>
             <div>
-              <p className="text-[13px] font-semibold text-[#282722] dark:text-[#dedbd4]">
+              <p
+                className={`font-semibold text-[#282722] dark:text-[#dedbd4] ${
+                  roomy ? 'text-base' : 'text-[13px]'
+                }`}
+              >
                 {item.label}
               </p>
-              <p className="mt-0.5 text-xs leading-5 text-[#6b675f] dark:text-[#9d9890]">
+              <p
+                className={`text-[#6b675f] dark:text-[#9d9890] ${
+                  roomy ? 'mt-1 text-sm leading-6' : 'mt-0.5 text-xs leading-5'
+                }`}
+              >
                 {item.desc}
               </p>
             </div>
@@ -297,42 +314,33 @@ function LappExplanation() {
 
 export function LappMetricsPanel({ lappScores, variant = 'full' }: LappMetricsPanelProps) {
   const avg = computeAverages(lappScores);
-  const status = getCompositeStatus(avg);
   const recentTone = getMostRecentTone(lappScores);
 
   if (variant === 'explanation') {
     return (
       <div className="flex h-full flex-col overflow-y-auto px-7 py-7 text-[#1A1A1A] dark:text-[#EBEBEB]">
-        <LappExplanation />
+        <LappExplanation roomy />
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col overflow-y-auto px-6 py-5 text-[#1A1A1A] dark:text-[#EBEBEB]">
-      <div className="space-y-3.5">
+      <div className="flex flex-1 flex-col gap-3.5">
         <div className="px-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#77736b] dark:text-[#8c8880]">
             Conversation Health
           </p>
           <div className="mt-4 flex items-center gap-4">
             <div
-              className={`h-14 w-14 rounded-full border-2 shadow-[0_0_28px_rgba(120,140,130,0.18)] ${
-                lappScores.size === 0
-                  ? 'border-[#8f948e] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#a5a7a0_30%,#54564f_68%,#24241f_100%)]'
-                  : status.label === 'Going well'
-                    ? 'border-[#60c990] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#75d79d_28%,#2c8b5d_62%,#123a2a_100%)]'
-                    : status.label === 'Some friction'
-                      ? 'border-[#f0ad5d] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#f0ad5d_32%,#855a24_70%,#2c2114_100%)]'
-                      : 'border-[#f97316] bg-[radial-gradient(circle_at_35%_28%,#f2efe7_0,#fb923c_32%,#9a3412_70%,#30170c_100%)]'
-              }`}
+              className={`h-14 w-14 rounded-full border-2 shadow-[0_0_28px_rgba(120,140,130,0.18)] ${ORB_BY_TONE[recentTone ?? 'none']}`}
             />
             <div>
               <p className="font-serif text-2xl text-[#282722] dark:text-[#dedbd4]">
-                {recentTone ? TONE_LABELS[recentTone] : status.label}
+                {recentTone ? TONE_LABELS[recentTone] : 'Just starting'}
               </p>
               <p className="mt-0.5 text-sm text-[#6b675f] dark:text-[#9d9890]">
-                {lappScores.size === 0 ? 'tone appears after your first reply' : status.label}
+                {recentTone ? 'tone of your last reply' : 'tone appears after your first reply'}
               </p>
             </div>
           </div>
