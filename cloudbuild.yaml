@@ -45,6 +45,9 @@ substitutions:
   # (apiKey and appId in the output), then deploy with:
   #   gcloud builds submit --project=convolab-490517 --config=cloudbuild.yaml \
   #     --substitutions=_TAG=$(git rev-parse HEAD),_VITE_RECAPTCHA_SITE_KEY=<site key>,_VITE_FIREBASE_API_KEY=<apiKey>,_VITE_FIREBASE_APP_ID=<appId>
+  # The server side needs one thing too: the Cloud Run runtime service account
+  # must hold roles/firebaseauth.viewer, or every email sign-in fails with
+  # auth/insufficient-permission (bug B60, 1 Jan 2027).
   # A build without them would ship a login page with Google sign-in only and
   # lock out everyone who signed up by email, so the first step refuses to
   # build unless both are set. To build without email sign-in on purpose, pass
