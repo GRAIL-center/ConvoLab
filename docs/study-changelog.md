@@ -20,6 +20,14 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 
 ---
 
+## 2027-01-02 18:39: the signed-in home page matches the landing page (code)
+
+- **Why.** `/home`, where people land after signing in, still had the old design and looked like a different site. Issue #377.
+- **What changed.** `/home` and the invitation page use the landing page's top bar, background, serif headings, panels and green buttons, in light and dark mode (PR #378). Headings are sentence case: "Your conversations", "Start a new conversation", "Create your own". The "Conversation Coach" header is gone.
+- **What did not change.** The LAPP text, the scenarios, what each button does. The study pages (`/pilot`, `/study`) and the conversation screen are untouched. No server code, no prompt, no scoring.
+- **Affects.** Signed-in visitors on the website. No study session. The phone apps show it from their next builds.
+- **Live.** Revision `convolab-api-00183-9sv` (main 9ba8d0d), 100% traffic from about 2027-01-02 18:39 UTC (2 Jan, 1:39 pm ET). The startup reconcile logged `reference_seed_unchanged`. No conversation was open at the deploy.
+
 ## 2027-01-01 17:58: the login page offers email sign-in (code, build setting)
 
 - **Why.** Email sign-in (#306) was on main, but no production build carried the Firebase web settings, so the website offered Google sign-in only. Issue #373.
