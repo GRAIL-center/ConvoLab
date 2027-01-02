@@ -13,7 +13,7 @@
 import { placeholderCopy } from '../practice/placeholderCopy';
 
 /** Set to the day this version goes live, e.g. '14 December 2026'. */
-export const PRIVACY_POLICY_LAST_UPDATED = '15 December 2026';
+export const PRIVACY_POLICY_LAST_UPDATED = '2 January 2027';
 
 export const CONTACT_EMAIL = placeholderCopy.contactEmail;
 
@@ -124,7 +124,7 @@ export const privacyPolicy: PolicySection[] = [
       {
         kind: 'p',
         content: [
-          'We keep your conversations until you delete your account or ask us to delete them. If you took part in a research study, conversations that have already been included in its analysis, in a form that no longer identifies you, cannot be removed from that analysis. Server logs, which can include your IP address and browser type, are kept by Google Cloud for 30 days, its default for these logs.',
+          'We keep your conversations until you delete your account or ask us to delete them. If you took part in a research study, conversations that have already been included in its analysis, in a form that no longer identifies you, cannot be removed from that analysis. We do not store your IP address: the server logs that would record it, together with your browser type, are switched off. The logs we do keep show the time and the page requested, and Google Cloud keeps them for 30 days.',
         ],
       },
     ],
