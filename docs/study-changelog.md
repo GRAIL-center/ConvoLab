@@ -29,7 +29,7 @@ exception: they read their scenario's prompt live (see the 2026-09-27 reconcile 
 - **Still sees an address, without storing it in our project.** Google Cloud's front end, to deliver each page. Google Fonts, loaded by the browser. The sign-in limiter on `/api/auth/native/start` (phone app sign-in, not the study flow) holds addresses in memory for up to 10 minutes. reCAPTCHA runs only on the public practice page and the feedback form, not on `/pilot` or `/study`, and the server does not send the visitor's address to it.
 - **Trade-off.** Per-request records (time, path, status, latency, browser type) are gone, so "the app froze at 14:03" has to be traced through the app's own logs. Removing the exclusion switches them back on.
 - **Existing logs.** Entries already stored age out on their own, the last of them 30 days after the exclusion starts. None were deleted.
-- **Live.** Not yet. Fill in here: the time the exclusion was added, and the revision that carries (2) and (3).
+- **Live.** (1) The exclusion was added on 2027-01-02 at 18:36:51 UTC (2 Jan, 1:36 pm ET). The last request log stored is from 18:38:34 UTC; five test requests from 18:40:05 UTC left no request log and no entry with an address, while the app's own logs kept arriving. (2) and (3) are not live yet: fill in the revision that carries them.
 
 ## 2026-12-29 20:36: same deploy also carried app fixes, in-app email sign-in and security headers (code)
 
